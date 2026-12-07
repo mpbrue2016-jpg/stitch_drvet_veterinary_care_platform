@@ -2,7 +2,7 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-07 09:55 (America/Sao_Paulo)
+- Última atualização: 2026-12-07 10:05 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
 - Tarefa atual: T02 (bloqueada), T03 (bloqueada)
@@ -32,7 +32,7 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 ### FASE 4 - Comercial
 - [ ] T13 TeleVet Ads: preços definidos pelo admin master
 - [ ] T14 TeleVet Ads: aprovação e cobrança do anunciante
-- [!] T15 Diretório nacional de serviços (escopo ambíguo, aguardando resposta do usuário)
+- [ ] T15 Diretório nacional de serviços (escopo definido: todos os tipos de serviço)
 
 ### FASE 5 - Plataforma
 - [ ] T16 Suporte (tickets)
@@ -57,15 +57,16 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 
 ## Decisões
 
+- 2026-12-07: T15 definida pelo usuário: o diretório inclui todos os tipos (clínicas, hospitais, pet shops, banho e tosa e especialistas).
+- 2026-12-07: o banco de dados é Supabase (confirmado pelo usuário).
 - 2026-12-07: o trabalho fica na branch `finalizacao-drvet`, sem tocar na `main`, para o usuário revisar antes de unir.
 - 2026-12-07: o repositório tem 17 migrations (o AUDIT cita 15); `apply_all_migrations.sql` e `install_all_11_migrations.sql` estão desatualizados e devem ser regenerados na T23.
 
 ## Bloqueios do usuário
 
 - T02: a instalação de pacotes está desativada na sessão em que a tarefa foi tentada (`node_modules` ausente). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
-- T03: informar qual projeto Supabase de staging usar. O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
-- T15: informar quais tipos de serviço entram no diretório nacional (o registro original diz "sem clínicas/hospitais/pet shops/banho e tosa/especialistas").
-- T20: contratar o provedor de assinatura ICP-Brasil.
+- T03: o usuário confirmou que o banco é Supabase; falta apenas informar qual projeto de staging usar (criar um projeto novo pode gerar custo e exige autorização). O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
+- T20: o usuário pediu explicação do provedor, custo e finalidade (explicado em 2026-12-07); falta decidir se vai contratar e qual provedor.
 - T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
 
 ## Pontos observados para a T23
@@ -78,4 +79,4 @@ Com a instalação de pacotes liberada, rodar `npm ci` e depois `npm run typeche
 
 ## Registro por dia
 
-- 2026-12-07: T01 concluída; T02 e T03 bloqueadas; T15 e T20 sinalizadas como bloqueadas.
+- 2026-12-07: T01 concluída; T02 e T03 bloqueadas; T20 sinalizada como bloqueada. T15 desbloqueada após resposta do usuário (todos os tipos).

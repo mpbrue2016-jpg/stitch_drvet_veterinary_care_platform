@@ -57,7 +57,7 @@ T12 Teleconsulta com vídeo e áudio via LiveKit: token no servidor com validade
 FASE 4 - Comercial
 T13 TeleVet Ads, preços: tabela de preços por posicionamento e período definida apenas pelo ADMIN MASTER, tela de administração, e o anunciante sem poder alterar valores.
 T14 TeleVet Ads, aprovação e cobrança: aprovação da campanha pelo admin, cobrança do anunciante pelo gateway (novo payment_kind), campanha só ativa após pagamento confirmado e métricas de cliques.
-T15 Diretório nacional de serviços: busca por UF, cidade e categoria, cadastro e aprovação pelo admin. ESCOPO AMBÍGUO: o registro do usuário diz diretório nacional de serviços sem clínicas, hospitais, pet shops, banho e tosa e especialistas. Marcar [!] e perguntar ao usuário quais tipos entram e quais ficam de fora antes de construir.
+T15 Diretório nacional de serviços: busca por UF, cidade e categoria, cadastro e aprovação pelo admin. ESCOPO DEFINIDO PELO USUÁRIO: o diretório inclui todos os tipos de serviço (clínicas, hospitais, pet shops, banho e tosa e especialistas).
 
 FASE 5 - Plataforma
 T16 Suporte: tabelas de tickets e mensagens com RLS, telas do usuário e do admin, status e prioridade.
