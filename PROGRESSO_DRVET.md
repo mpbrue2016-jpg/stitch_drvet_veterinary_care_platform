@@ -2,7 +2,7 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-07 10:05 (America/Sao_Paulo)
+- Última atualização: 2026-12-07 10:15 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
 - Tarefa atual: T02 (bloqueada), T03 (bloqueada)
@@ -65,13 +65,17 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 ## Bloqueios do usuário
 
 - T02: a instalação de pacotes está desativada na sessão em que a tarefa foi tentada (`node_modules` ausente). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
-- T03: o usuário confirmou que o banco é Supabase; falta apenas informar qual projeto de staging usar (criar um projeto novo pode gerar custo e exige autorização). O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
+- T03: o usuário confirmou que o banco é Supabase e pediu recomendação. Recomendação: criar um projeto novo `drvet-staging` na região sa-east-1 (a organização está no plano gratuito, com `ifreelancer-brasil` ativo e `televet` pausado). Aguardando o ok do usuário para criar. O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
 - T20: o usuário pediu explicação do provedor, custo e finalidade (explicado em 2026-12-07); falta decidir se vai contratar e qual provedor.
 - T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
 
 ## Pontos observados para a T23
 
 - `ENV_SETUP.md` está fora de sincronia com `.env.example`: cita `ASAAS_*`, `NEXT_PUBLIC_SITE_URL`, `EMAIL_RESEND_API_KEY` e `EMAIL_FROM`, enquanto o código usa `RESEND_API_KEY`, `RESEND_FROM_EMAIL` e `NEXT_PUBLIC_APP_URL`.
+
+## Lembretes ao usuário
+
+- T20: o usuário pediu para ser lembrado, ao chegar ao final do plano, de decidir sobre o provedor de assinatura digital ICP-Brasil. Lembrar ao concluir a T19 e de novo na T25. Resumo já explicado: serve para assinar receitas com validade jurídica; custo em duas partes (certificado e-CPF de cada veterinário, cerca de R$ 120 a R$ 390, e API de assinatura da plataforma, a partir de R$ 0,29 por documento no exemplo da TecnoSpeed); relevante principalmente se o app emitir receita de controlados.
 
 ## Próximo passo exato
 
