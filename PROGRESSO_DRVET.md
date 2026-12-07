@@ -1,0 +1,81 @@
+# PROGRESSO DrVet
+
+Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
+
+- Última atualização: 2026-12-07 09:55 (America/Sao_Paulo)
+- Branch de trabalho: `finalizacao-drvet`
+- Fase atual: FASE 0 - Base
+- Tarefa atual: T02 (bloqueada), T03 (bloqueada)
+
+## Tarefas
+
+### FASE 0 - Base
+- [x] T01 Ler documentação e criar `PROMPT_MESTRE_DRVET.md` e `PROGRESSO_DRVET.md`
+- [!] T02 Instalar dependências e rodar typecheck, lint, test e build
+- [!] T03 Banco de staging, migrations e seed
+
+### FASE 1 - Multi-tenant e isolamento
+- [ ] T04 Formalizar o tenant sobre `organizations` (slug, tipo, status, branding)
+- [ ] T05 Suíte de testes de isolamento no banco com duas organizações
+- [ ] T06 Revisão das policies RLS e advisor de segurança
+
+### FASE 2 - Financeiro
+- [ ] T07 Pagamentos reais com Mercado Pago (depende de `MERCADO_PAGO_ACCESS_TOKEN` e `PAYMENT_WEBHOOK_SECRET`)
+- [ ] T08 Reembolso e estorno de comissão
+- [ ] T09 Carteira (wallets)
+
+### FASE 3 - Clínico
+- [ ] T10 Encaminhamento a especialista
+- [ ] T11 Metadados de documentos e tabela `prescriptions`
+- [ ] T12 Teleconsulta com vídeo via LiveKit (depende de `LIVEKIT_*`)
+
+### FASE 4 - Comercial
+- [ ] T13 TeleVet Ads: preços definidos pelo admin master
+- [ ] T14 TeleVet Ads: aprovação e cobrança do anunciante
+- [!] T15 Diretório nacional de serviços (escopo ambíguo, aguardando resposta do usuário)
+
+### FASE 5 - Plataforma
+- [ ] T16 Suporte (tickets)
+- [ ] T17 LGPD do titular (exportar, corrigir, excluir)
+- [ ] T18 White-label
+- [ ] T19 Notificações por e-mail e WhatsApp (depende de `RESEND_API_KEY`, `TWILIO_*`, `REMINDER_CRON_SECRET`)
+- [!] T20 Assinatura digital ICP-Brasil (aguardando provedor contratado)
+
+### FASE 6 - Qualidade e entrega
+- [ ] T21 Testes de ponta a ponta
+- [ ] T22 Responsividade, acessibilidade e PWA
+- [ ] T23 Atualizar documentação e `.env.example`
+- [ ] T24 Deploy na Vercel
+- [ ] T25 Relatório final
+
+## Tarefas concluídas
+
+### T01 (2026-12-07)
+- Arquivos: `PROMPT_MESTRE_DRVET.md`, `PROGRESSO_DRVET.md`
+- Lidos: `README.md`, `HANDOFF_AI_STUDIO.md`, `AUDIT_ACAO_DRVET.md`, `supabase/README_MIGRATIONS.md` e as 17 migrations
+- Testes: não se aplica (somente documentos)
+
+## Decisões
+
+- 2026-12-07: o trabalho fica na branch `finalizacao-drvet`, sem tocar na `main`, para o usuário revisar antes de unir.
+- 2026-12-07: o repositório tem 17 migrations (o AUDIT cita 15); `apply_all_migrations.sql` e `install_all_11_migrations.sql` estão desatualizados e devem ser regenerados na T23.
+
+## Bloqueios do usuário
+
+- T02: a instalação de pacotes está desativada na sessão em que a tarefa foi tentada (`node_modules` ausente). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
+- T03: informar qual projeto Supabase de staging usar. O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
+- T15: informar quais tipos de serviço entram no diretório nacional (o registro original diz "sem clínicas/hospitais/pet shops/banho e tosa/especialistas").
+- T20: contratar o provedor de assinatura ICP-Brasil.
+- T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
+
+## Pontos observados para a T23
+
+- `ENV_SETUP.md` está fora de sincronia com `.env.example`: cita `ASAAS_*`, `NEXT_PUBLIC_SITE_URL`, `EMAIL_RESEND_API_KEY` e `EMAIL_FROM`, enquanto o código usa `RESEND_API_KEY`, `RESEND_FROM_EMAIL` e `NEXT_PUBLIC_APP_URL`.
+
+## Próximo passo exato
+
+Com a instalação de pacotes liberada, rodar `npm ci` e depois `npm run typecheck`, `npm run lint`, `npm test` e `npm run build` (T02); em seguida começar a T04 sem esperar o banco.
+
+## Registro por dia
+
+- 2026-12-07: T01 concluída; T02 e T03 bloqueadas; T15 e T20 sinalizadas como bloqueadas.
