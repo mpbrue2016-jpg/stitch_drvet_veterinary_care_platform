@@ -2,7 +2,7 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-08 08:50 (America/Sao_Paulo)
+- Última atualização: 2026-12-08 09:10 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
 - Tarefa atual: T04 (escrita, aguardando validação final); T02 e T03 bloqueadas
@@ -72,7 +72,7 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 ## Bloqueios do usuário
 
 - T02: tentado de novo em 2026-12-08; `npm ci` falha com `ENOTFOUND registry.npmjs.org` (rede de pacotes desativada nesta conversa). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
-- T03: o usuário autorizou criar `drvet-staging` (2026-12-08), mas o Supabase recusou: a organização `mpbrue2016-jpg's Org` (plano gratuito) já está no limite de 2 projetos gratuitos ativos. Opções: (a) fazer upgrade da organização para o plano Pro; (b) liberar uma vaga removendo ou pausando um projeto gratuito que o usuário não use (o `ifreelancer-brasil` é de outro app e não foi tocado); (c) usar um projeto existente. O usuário escolheu a opção (c), reaproveitar o `televet`, mas a reativação foi recusada pelo mesmo limite: a conta já tem 2 projetos gratuitos ativos (só o `ifreelancer-brasil` é visível aqui; o outro pode estar em outra organização). Para seguir, o usuário precisa pausar ou excluir um projeto gratuito ativo (ou fazer o upgrade para o Pro). Depois, restaurar o `televet`, conferir se está vazio e só então aplicar as migrations.
+- T03: **decisão tomada pelo Claude, a pedido do usuário (2026-12-08): usar o projeto Supabase `waevrpxnuztvgwvvxwne`** (o que o código já usa, ativo, sem custo novo e, na auditoria de 24/11, com 0 tabelas). Ele está em outra conta que a conexão do Claude não enxerga, então o usuário precisa colar `supabase/apply_all_migrations.sql` no SQL Editor desse projeto (roteiro abaixo) e informar o resultado. O `televet` (`griohqwryktqupvcfskh`) fica pausado e sem uso. O `seed.sql` NÃO deve ser rodado nesse projeto (cria contas de teste com senha conhecida).
 - T20: o usuário pediu explicação do provedor, custo e finalidade (explicado em 2026-12-07); falta decidir se vai contratar e qual provedor.
 - T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
 
@@ -84,12 +84,20 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 
 - T20: o usuário pediu para ser lembrado, ao chegar ao final do plano, de decidir sobre o provedor de assinatura digital ICP-Brasil. Lembrar ao concluir a T19 e de novo na T25. Resumo já explicado: serve para assinar receitas com validade jurídica; custo em duas partes (certificado e-CPF de cada veterinário, cerca de R$ 120 a R$ 390, e API de assinatura da plataforma, a partir de R$ 0,29 por documento no exemplo da TecnoSpeed); relevante principalmente se o app emitir receita de controlados.
 
+## Roteiro T03 (para o usuário)
+
+1. No projeto `waevrpxnuztvgwvvxwne`, abrir o SQL Editor e rodar `select count(*) from information_schema.tables where table_schema = 'public';`. Se o resultado não for 0 (ou se houver tabelas do DrVet), parar e avisar o Claude.
+2. Colar o conteúdo de `supabase/apply_all_migrations.sql` e executar uma vez. Esperado: sem erros; 34 tabelas em `public`, todas com RLS.
+3. Rodar `supabase/tests/t04_tenant_foundation.sql`. Esperado: linha `T04 OK`.
+4. Avisar o Claude o resultado (ou colar a mensagem de erro, se houver).
+
 ## Próximo passo exato
 
-Se o usuário liberar uma vaga no Supabase: reativar o `televet`, conferir se está vazio, aplicar as 18 migrations e rodar `supabase/tests/t04_tenant_foundation.sql` (T03). Se a rede de pacotes for liberada: `npm ci` e as quatro validações (T02). Sem nenhuma das duas, seguir com a T05 (testes de isolamento no banco), que também pode ser validada no Postgres local.
+Se o usuário avisar que aplicou o roteiro T03: registrar o resultado e marcar T03 como [x]. Se a rede de pacotes for liberada: `npm ci` e as quatro validações (T02). Sem nenhuma das duas, seguir com a T05 (testes de isolamento no banco), que também pode ser validada no Postgres local.
 
 ## Registro por dia
 
+- 2026-12-08: banco escolhido (`waevrpxnuztvgwvvxwne`); `apply_all_migrations.sql` regenerado com as 18 migrations e validado em Postgres 16 local numa única transação (34 tabelas, todas com RLS, T04 OK). T03 aguarda o usuário colar o arquivo no SQL Editor.
 - 2026-12-08: T04 escrita e validada no Postgres local (aguarda T02 e T03 para virar [x]). Descoberta útil: as 17 migrations antigas aplicam sem erro em ordem.
 - 2026-12-08: usuário escolheu reaproveitar o `televet`; reativação recusada pelo limite de 2 projetos gratuitos ativos.
 - 2026-12-08: criação do `drvet-staging` recusada pelo limite do plano gratuito (T03 segue bloqueada).

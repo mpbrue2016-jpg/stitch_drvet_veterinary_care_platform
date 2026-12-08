@@ -49,7 +49,7 @@ npx supabase db push
 ## Passo a passo alternativo (SQL Editor do Painel Supabase — Dev/Staging)
 Se não houver `SUPABASE_ACCESS_TOKEN` ou `DATABASE_URL` no terminal:
 1. Abra o **SQL Editor** do projeto de desenvolvimento/staging no painel do Supabase.
-2. Execute cada arquivo de `supabase/migrations/` na ordem numérica acima (`1` a `18`), aguardando conclusão sem erros em cada etapa.
+2. Cole e execute o arquivo `supabase/apply_all_migrations.sql` (as 18 migrations em ordem, em um único arquivo, para um banco sem as tabelas do DrVet). Alternativa: executar cada arquivo de `supabase/migrations/` na ordem numérica acima (`1` a `18`).
 3. Verifique no **Table Editor** se todas as tabelas de `DRVET_ALL_TABLES` foram criadas.
 4. Verifique no **Authentication -> Providers / Email** se a confirmação de e-mail (`Confirm email`) está habilitada conforme a política do ambiente.
 
@@ -59,3 +59,5 @@ Os testes ficam em `supabase/tests/` e rodam em transação com `ROLLBACK` (nenh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/t04_tenant_foundation.sql
 ```
 Resultado esperado: a linha `T04 OK`.
+
+> Não execute `supabase/seed.sql` em um projeto que será usado de verdade: ele cria contas de teste (inclusive administrador) com senha conhecida. Use apenas em um banco de desenvolvimento descartável.

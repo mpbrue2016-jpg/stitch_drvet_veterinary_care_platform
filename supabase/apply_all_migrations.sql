@@ -1,5 +1,11 @@
-﻿-- ====================================================================
--- MIGRATION: 20261112210000_initial_drvet_backend.sql
+-- DrVet — todas as migrations em um único arquivo, na ordem cronológica (1 a 18).
+-- Gerado a partir de supabase/migrations/. Uso: colar no SQL Editor do projeto Supabase de
+-- desenvolvimento ou staging, em um banco SEM as tabelas do DrVet, e executar uma única vez.
+-- Nunca executar em produção sem autorização expressa e backup.
+
+
+-- ====================================================================
+-- 20261112210000_initial_drvet_backend.sql
 -- ====================================================================
 create schema if not exists extensions;
 
@@ -761,7 +767,7 @@ comment on schema public is
 
 
 -- ====================================================================
--- MIGRATION: 20261112213000_clinical_records.sql
+-- 20261112213000_clinical_records.sql
 -- ====================================================================
 -- Finalized SOAP records are immutable; edits remain drafts until finalized.
 create type public.clinical_record_status as enum ('draft', 'finalized');
@@ -959,7 +965,7 @@ grant execute on function public.save_clinical_record(
 
 
 -- ====================================================================
--- MIGRATION: 20261112214000_vaccination_records.sql
+-- 20261112214000_vaccination_records.sql
 -- ====================================================================
 create table public.vaccination_records (
   id uuid primary key default gen_random_uuid(),
@@ -1117,7 +1123,7 @@ grant execute on function public.create_vaccination_record(
 
 
 -- ====================================================================
--- MIGRATION: 20261112215000_exam_orders.sql
+-- 20261112215000_exam_orders.sql
 -- ====================================================================
 create type public.exam_modality as enum ('laboratory', 'imaging');
 create type public.exam_order_status as enum ('requested', 'resulted');
@@ -1350,7 +1356,7 @@ grant execute on function public.record_exam_result(
 
 
 -- ====================================================================
--- MIGRATION: 20261112216000_availability_blocks.sql
+-- 20261112216000_availability_blocks.sql
 -- ====================================================================
 alter table public.professional_availability
   add column is_blocked boolean not null default false,
@@ -1524,7 +1530,7 @@ grant execute on function public.set_availability_block(uuid, boolean, text)
 
 
 -- ====================================================================
--- MIGRATION: 20261112217000_prescription_drafts.sql
+-- 20261112217000_prescription_drafts.sql
 -- ====================================================================
 create table public.prescription_drafts (
   id uuid primary key default gen_random_uuid(),
@@ -1687,7 +1693,7 @@ grant execute on function public.save_prescription_draft(uuid, jsonb)
 
 
 -- ====================================================================
--- MIGRATION: 20261113000100_profiles_roles_and_updated_at.sql
+-- 20261113000100_profiles_roles_and_updated_at.sql
 -- ====================================================================
 -- Fase 1: Perfis com role/email, updated_at em todas as tabelas e auditoria de RLS (incluindo perfil admin).
 
@@ -1710,7 +1716,7 @@ alter table public.profiles
 
 create index if not exists profiles_role_idx on public.profiles (role);
 
--- Atualiza trigger de criaÃ§Ã£o automÃ¡tica de perfil quando um usuÃ¡rio se registra no Supabase Auth.
+-- Atualiza trigger de criação automática de perfil quando um usuário se registra no Supabase Auth.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -1735,7 +1741,7 @@ begin
 end;
 $$;
 
--- Helper seguro para verificar se o usuÃ¡rio autenticado possui perfil global 'admin'.
+-- Helper seguro para verificar se o usuário autenticado possui perfil global 'admin'.
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -1754,7 +1760,7 @@ $$;
 revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 
--- Atualiza add_veterinarian para tambÃ©m promover o perfil de tutor para veterinarian ao vinculÃ¡-lo a uma clÃ­nica.
+-- Atualiza add_veterinarian para também promover o perfil de tutor para veterinarian ao vinculá-lo a uma clínica.
 create or replace function public.add_veterinarian(
   target_organization uuid,
   target_user uuid,
@@ -1818,7 +1824,7 @@ begin
 end;
 $$;
 
--- Garante colunas updated_at e triggers em todas as tabelas que ainda nÃ£o possuÃ­am.
+-- Garante colunas updated_at e triggers em todas as tabelas que ainda não possuíam.
 alter table public.organizations
   add column if not exists updated_at timestamptz not null default now();
 
@@ -1872,10 +1878,10 @@ create trigger prescription_drafts_set_updated_at
   before update on public.prescription_drafts
   for each row execute function public.set_updated_at();
 
--- Corrige bug de qualificaÃ§Ã£o na policy de inserÃ§Ã£o de veterinarian_profiles.
+-- Corrige bug de qualificação na policy de inserção de veterinarian_profiles.
 drop policy if exists "Organization owners can register veterinarians" on public.veterinarian_profiles;
 
--- Policy: apenas donos/admins da mesma organizaÃ§Ã£o (ou admin global) podem cadastrar veterinÃ¡rios que jÃ¡ possuam vÃ­nculo 'veterinarian' naquela organizaÃ§Ã£o.
+-- Policy: apenas donos/admins da mesma organização (ou admin global) podem cadastrar veterinários que já possuam vínculo 'veterinarian' naquela organização.
 create policy "Organization owners can register veterinarians"
   on public.veterinarian_profiles for insert to authenticated
   with check (
@@ -1897,12 +1903,12 @@ create policy "Organization owners can register veterinarians"
 
 -- Policies adicionais para suporte a leitura de nomes na equipe/agendamento e acesso total do perfil admin.
 
--- Policy: administradores globais podem consultar todos os perfis de usuÃ¡rio.
+-- Policy: administradores globais podem consultar todos os perfis de usuário.
 create policy "Admins can read all profiles"
   on public.profiles for select to authenticated
   using (public.is_admin());
 
--- Policy: membros de uma organizaÃ§Ã£o e usuÃ¡rios autenticados visualizando veterinÃ¡rios aprovados podem ler o nome de exibiÃ§Ã£o do profissional.
+-- Policy: membros de uma organização e usuários autenticados visualizando veterinários aprovados podem ler o nome de exibição do profissional.
 create policy "Authenticated users can read approved veterinarian profiles summary"
   on public.profiles for select to authenticated
   using (
@@ -1920,24 +1926,24 @@ create policy "Authenticated users can read approved veterinarian profiles summa
     )
   );
 
--- Policy: usuÃ¡rios autenticados podem consultar dados pÃºblicos de credenciamento de veterinÃ¡rios aprovados durante o agendamento.
+-- Policy: usuários autenticados podem consultar dados públicos de credenciamento de veterinários aprovados durante o agendamento.
 create policy "Authenticated users can read approved veterinarians"
   on public.veterinarian_profiles for select to authenticated
   using (status = 'approved');
 
--- Policy: administradores globais podem gerenciar organizaÃ§Ãµes.
+-- Policy: administradores globais podem gerenciar organizações.
 create policy "Admins can manage all organizations"
   on public.organizations for all to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
--- Policy: administradores globais podem consultar e gerenciar vÃ­nculos organizacionais.
+-- Policy: administradores globais podem consultar e gerenciar vínculos organizacionais.
 create policy "Admins can manage all memberships"
   on public.organization_memberships for all to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
--- Policy: administradores globais podem gerenciar todos os perfis de veterinÃ¡rios.
+-- Policy: administradores globais podem gerenciar todos os perfis de veterinários.
 create policy "Admins can manage all veterinarian profiles"
   on public.veterinarian_profiles for all to authenticated
   using (public.is_admin())
@@ -1960,12 +1966,12 @@ create policy "Admins can read all appointments"
   on public.appointments for select to authenticated
   using (public.is_admin());
 
--- Policy: administradores globais podem consultar todos os prontuÃ¡rios clÃ­nicos.
+-- Policy: administradores globais podem consultar todos os prontuários clínicos.
 create policy "Admins can read all clinical records"
   on public.clinical_records for select to authenticated
   using (public.is_admin());
 
--- Policy: administradores globais podem consultar todos os registros de vacinaÃ§Ã£o.
+-- Policy: administradores globais podem consultar todos os registros de vacinação.
 create policy "Admins can read all vaccination records"
   on public.vaccination_records for select to authenticated
   using (public.is_admin());
@@ -1984,9 +1990,9 @@ grant usage on type public.user_role to authenticated;
 
 
 -- ====================================================================
--- MIGRATION: 20261113000200_commissions_and_payouts.sql
+-- 20261113000200_commissions_and_payouts.sql
 -- ====================================================================
--- Fase 1: Tabelas financeiras para /comissoes (extrato de comissÃµes, contas de repasse e solicitaÃ§Ãµes de antecipaÃ§Ã£o).
+-- Fase 1: Tabelas financeiras para /comissoes (extrato de comissões, contas de repasse e solicitações de antecipação).
 
 create type public.commission_origin as enum (
   'teleconsultation',
@@ -2086,7 +2092,7 @@ grant select on public.payout_accounts to authenticated;
 grant select on public.commission_ledger to authenticated;
 grant select on public.anticipation_requests to authenticated;
 
--- Policy: o veterinÃ¡rio titular, gestores/billing da clÃ­nica e administradores globais podem consultar dados de conta de repasse.
+-- Policy: o veterinário titular, gestores/billing da clínica e administradores globais podem consultar dados de conta de repasse.
 create policy "Veterinarians, org billing and admins can read payout accounts"
   on public.payout_accounts for select to authenticated
   using (
@@ -2098,13 +2104,13 @@ create policy "Veterinarians, org billing and admins can read payout accounts"
     or public.is_admin()
   );
 
--- Policy: apenas o titular da conta ou administradores podem cadastrar/alterar sua conta de repasse (nÃ£o altera saldo).
+-- Policy: apenas o titular da conta ou administradores podem cadastrar/alterar sua conta de repasse (não altera saldo).
 create policy "Veterinarians and admins can manage own payout account"
   on public.payout_accounts for all to authenticated
   using (veterinarian_id = (select auth.uid()) or public.is_admin())
   with check (veterinarian_id = (select auth.uid()) or public.is_admin());
 
--- Policy: apenas o veterinÃ¡rio titular, perfis de gestÃ£o/billing da organizaÃ§Ã£o e administradores podem visualizar lanÃ§amentos no extrato (imutÃ¡veis pelo cliente).
+-- Policy: apenas o veterinário titular, perfis de gestão/billing da organização e administradores podem visualizar lançamentos no extrato (imutáveis pelo cliente).
 create policy "Veterinarians, org billing and admins can read commission ledger"
   on public.commission_ledger for select to authenticated
   using (
@@ -2116,13 +2122,13 @@ create policy "Veterinarians, org billing and admins can read commission ledger"
     or public.is_admin()
   );
 
--- Policy: apenas administradores globais podem inserir/atualizar lanÃ§amentos diretos no ledger (webhooks usam service_role no servidor).
+-- Policy: apenas administradores globais podem inserir/atualizar lançamentos diretos no ledger (webhooks usam service_role no servidor).
 create policy "Admins can manage commission ledger"
   on public.commission_ledger for all to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
--- Policy: o veterinÃ¡rio solicitante, gestores da organizaÃ§Ã£o e administradores podem consultar pedidos de antecipaÃ§Ã£o.
+-- Policy: o veterinário solicitante, gestores da organização e administradores podem consultar pedidos de antecipação.
 create policy "Veterinarians, org admins and global admins can read anticipation requests"
   on public.anticipation_requests for select to authenticated
   using (
@@ -2134,13 +2140,13 @@ create policy "Veterinarians, org admins and global admins can read anticipation
     or public.is_admin()
   );
 
--- Policy: administradores globais podem gerenciar o ciclo de antecipaÃ§Ãµes.
+-- Policy: administradores globais podem gerenciar o ciclo de antecipações.
 create policy "Admins can manage anticipation requests"
   on public.anticipation_requests for all to authenticated
   using (public.is_admin())
   with check (public.is_admin());
 
--- RPC transacional para solicitar antecipaÃ§Ã£o garantindo no servidor que o valor nÃ£o ultrapassa o saldo disponÃ­vel.
+-- RPC transacional para solicitar antecipação garantindo no servidor que o valor não ultrapassa o saldo disponível.
 create or replace function public.request_commission_anticipation(
   target_amount_cents integer,
   target_notes text default null
@@ -2164,12 +2170,12 @@ begin
   end if;
 
   if target_amount_cents is null or target_amount_cents <= 0 then
-    raise exception 'Valor de antecipaÃ§Ã£o deve ser maior que zero'
+    raise exception 'Valor de antecipação deve ser maior que zero'
       using errcode = '22023';
   end if;
 
   if char_length(coalesce(target_notes, '')) > 500 then
-    raise exception 'ObservaÃ§Ã£o excede o limite de 500 caracteres'
+    raise exception 'Observação excede o limite de 500 caracteres'
       using errcode = '22023';
   end if;
 
@@ -2181,7 +2187,7 @@ begin
   limit 1;
 
   if target_org_id is null then
-    raise exception 'Nenhuma organizaÃ§Ã£o vinculada ao profissional'
+    raise exception 'Nenhuma organização vinculada ao profissional'
       using errcode = '42501';
   end if;
 
@@ -2200,7 +2206,7 @@ begin
   remaining_available := greatest(0, available_total - reserved_total);
 
   if target_amount_cents > remaining_available then
-    raise exception 'Valor solicitado excede o saldo disponÃ­vel para antecipaÃ§Ã£o'
+    raise exception 'Valor solicitado excede o saldo disponível para antecipação'
       using errcode = '22023';
   end if;
 
@@ -2236,9 +2242,9 @@ grant execute on function public.request_commission_anticipation(integer, text)
 
 
 -- ====================================================================
--- MIGRATION: 20261113000300_storage_buckets_and_policies.sql
+-- 20261113000300_storage_buckets_and_policies.sql
 -- ====================================================================
--- Fase 3: Buckets de Storage e polÃ­ticas de acesso para laudos de exames, anexos clÃ­nicos e avatares de pets.
+-- Fase 3: Buckets de Storage e políticas de acesso para laudos de exames, anexos clínicos e avatares de pets.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
@@ -2268,12 +2274,12 @@ set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
--- ConvenÃ§Ã£o de caminho nos buckets privados:
+-- Convenção de caminho nos buckets privados:
 --   pet-avatars:          <owner_id>/<pet_id>/<arquivo>
 --   exam-reports:         <pet_id>/<exam_order_id>/<arquivo>
 --   clinical-attachments: <pet_id>/<appointment_id>/<arquivo>
 
--- Policy: tutores donos do pet, veterinÃ¡rios que atendem o pet e administradores globais podem visualizar arquivos clÃ­nicos, laudos e avatares autorizados.
+-- Policy: tutores donos do pet, veterinários que atendem o pet e administradores globais podem visualizar arquivos clínicos, laudos e avatares autorizados.
 drop policy if exists "Authorized users can read DrVet storage objects" on storage.objects;
 create policy "Authorized users can read DrVet storage objects"
   on storage.objects for select to authenticated
@@ -2302,7 +2308,7 @@ create policy "Authorized users can read DrVet storage objects"
     )
   );
 
--- Policy: tutores podem enviar avatares de seus pets; veterinÃ¡rios aprovados (e tutores em exames) podem enviar arquivos nos respectivos atendimentos/pets.
+-- Policy: tutores podem enviar avatares de seus pets; veterinários aprovados (e tutores em exames) podem enviar arquivos nos respectivos atendimentos/pets.
 drop policy if exists "Authorized users can upload DrVet storage objects" on storage.objects;
 create policy "Authorized users can upload DrVet storage objects"
   on storage.objects for insert to authenticated
@@ -2356,9 +2362,9 @@ create policy "Owners and admins can delete DrVet storage objects"
 
 
 -- ====================================================================
--- MIGRATION: 20261113000400_teleconsulta_subscriptions_partners.sql
+-- 20261113000400_teleconsulta_subscriptions_partners.sql
 -- ====================================================================
--- Fase 4 (ExpansÃ£o Stitch): Teleconsulta, Clube DrVet (Assinaturas & Pagamentos), Portal B2B de Parceiros e DrVet Ads.
+-- Fase 4 (Expansão Stitch): Teleconsulta, Clube DrVet (Assinaturas & Pagamentos), Portal B2B de Parceiros e DrVet Ads.
 
 do $$
 begin
@@ -2427,7 +2433,7 @@ create trigger set_teleconsultation_sessions_updated_at
 
 alter table public.teleconsultation_sessions enable row level security;
 
--- Policy: tutor participante, veterinÃ¡rio designado, membro da clÃ­nica e admin podem visualizar a sessÃ£o de teleconsulta.
+-- Policy: tutor participante, veterinário designado, membro da clínica e admin podem visualizar a sessão de teleconsulta.
 drop policy if exists "Participants and org members can view teleconsultation sessions" on public.teleconsultation_sessions;
 create policy "Participants and org members can view teleconsultation sessions"
   on public.teleconsultation_sessions for select to authenticated
@@ -2443,7 +2449,7 @@ create policy "Participants and org members can view teleconsultation sessions"
     )
   );
 
--- Policy: apenas o veterinÃ¡rio designado (ou admin) pode atualizar estado, consentimento de gravaÃ§Ã£o e anotaÃ§Ãµes da sala.
+-- Policy: apenas o veterinário designado (ou admin) pode atualizar estado, consentimento de gravação e anotações da sala.
 drop policy if exists "Assigned veterinarian or admin can update teleconsultation session" on public.teleconsultation_sessions;
 create policy "Assigned veterinarian or admin can update teleconsultation session"
   on public.teleconsultation_sessions for update to authenticated
@@ -2471,7 +2477,7 @@ create trigger set_teleconsultation_messages_updated_at
 
 alter table public.teleconsultation_messages enable row level security;
 
--- Policy: somente participantes da sessÃ£o (tutor, veterinÃ¡rio) e admin podem ler mensagens da sala.
+-- Policy: somente participantes da sessão (tutor, veterinário) e admin podem ler mensagens da sala.
 drop policy if exists "Session participants can view teleconsultation messages" on public.teleconsultation_messages;
 create policy "Session participants can view teleconsultation messages"
   on public.teleconsultation_messages for select to authenticated
@@ -2484,7 +2490,7 @@ create policy "Session participants can view teleconsultation messages"
     )
   );
 
--- Policy: somente o tutor ou o veterinÃ¡rio da sessÃ£o podem enviar mensagens identificadas pelo prÃ³prio user_id.
+-- Policy: somente o tutor ou o veterinário da sessão podem enviar mensagens identificadas pelo próprio user_id.
 drop policy if exists "Session participants can send teleconsultation messages" on public.teleconsultation_messages;
 create policy "Session participants can send teleconsultation messages"
   on public.teleconsultation_messages for insert to authenticated
@@ -2511,7 +2517,7 @@ declare
   generated_code text;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.';
+    raise exception 'Autenticação necessária.';
   end if;
 
   select * into apt
@@ -2519,19 +2525,19 @@ begin
   where id = target_appointment;
 
   if not found then
-    raise exception 'Atendimento nÃ£o encontrado.';
+    raise exception 'Atendimento não encontrado.';
   end if;
 
   if apt.kind <> 'teleconsultation' then
-    raise exception 'Este atendimento Ã© presencial e nÃ£o utiliza sala de vÃ­deo.';
+    raise exception 'Este atendimento é presencial e não utiliza sala de vídeo.';
   end if;
 
   if apt.status not in ('confirmed', 'completed') then
-    raise exception 'A sala sÃ³ fica disponÃ­vel apÃ³s confirmaÃ§Ã£o da consulta.';
+    raise exception 'A sala só fica disponível após confirmação da consulta.';
   end if;
 
   if not (public.is_admin() or apt.tutor_id = actor_id or apt.veterinarian_id = actor_id) then
-    raise exception 'VocÃª nÃ£o tem permissÃ£o para acessar esta sala.';
+    raise exception 'Você não tem permissão para acessar esta sala.';
   end if;
 
   select * into existing_session
@@ -2597,7 +2603,7 @@ create trigger set_subscription_plans_updated_at
 
 alter table public.subscription_plans enable row level security;
 
--- Policy: qualquer usuÃ¡rio autenticado pode visualizar planos ativos do Clube DrVet; admins gerenciam todos os planos.
+-- Policy: qualquer usuário autenticado pode visualizar planos ativos do Clube DrVet; admins gerenciam todos os planos.
 drop policy if exists "Authenticated users can view active subscription plans" on public.subscription_plans;
 create policy "Authenticated users can view active subscription plans"
   on public.subscription_plans for select to authenticated
@@ -2637,7 +2643,7 @@ create trigger set_pet_subscriptions_updated_at
 
 alter table public.pet_subscriptions enable row level security;
 
--- Policy: tutores visualizam e atualizam (pausar/cancelar) apenas assinaturas dos prÃ³prios pets; admin visualiza tudo.
+-- Policy: tutores visualizam e atualizam (pausar/cancelar) apenas assinaturas dos próprios pets; admin visualiza tudo.
 drop policy if exists "Owners and admins can view pet subscriptions" on public.pet_subscriptions;
 create policy "Owners and admins can view pet subscriptions"
   on public.pet_subscriptions for select to authenticated
@@ -2682,7 +2688,7 @@ create trigger set_payment_orders_updated_at
 
 alter table public.payment_orders enable row level security;
 
--- Policy: cada usuÃ¡rio visualiza apenas os prÃ³prios comprovantes/pedidos de pagamento; org owners/admins e admin global podem auditar.
+-- Policy: cada usuário visualiza apenas os próprios comprovantes/pedidos de pagamento; org owners/admins e admin global podem auditar.
 drop policy if exists "Users and authorized admins can view payment orders" on public.payment_orders;
 create policy "Users and authorized admins can view payment orders"
   on public.payment_orders for select to authenticated
@@ -2719,7 +2725,7 @@ declare
   next_cycle timestamptz;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.';
+    raise exception 'Autenticação necessária.';
   end if;
 
   select * into plan_row
@@ -2727,7 +2733,7 @@ begin
   where id = target_plan and active = true;
 
   if not found then
-    raise exception 'Plano nÃ£o encontrado ou indisponÃ­vel.';
+    raise exception 'Plano não encontrado ou indisponível.';
   end if;
 
   select * into pet_row
@@ -2735,14 +2741,14 @@ begin
   where id = target_pet;
 
   if not found or pet_row.owner_id <> actor_id then
-    raise exception 'Selecione um pet pertencente Ã  sua conta.';
+    raise exception 'Selecione um pet pertencente à sua conta.';
   end if;
 
   if exists (
     select 1 from public.pet_subscriptions
     where pet_id = target_pet and status = 'active'
   ) then
-    raise exception 'Este pet jÃ¡ possui uma assinatura ativa no Clube DrVet.';
+    raise exception 'Este pet já possui uma assinatura ativa no Clube DrVet.';
   end if;
 
   next_cycle := case
@@ -2785,7 +2791,7 @@ begin
     actor_id,
     created_sub.id,
     'subscription',
-    plan_row.name || ' â€” ' || pet_row.name,
+    plan_row.name || ' — ' || pet_row.name,
     plan_row.price_cents,
     0,
     plan_row.price_cents,
@@ -2831,7 +2837,7 @@ create trigger set_partner_listings_updated_at
 
 alter table public.partner_listings enable row level security;
 
--- Policy: usuÃ¡rios autenticados visualizam parceiros ativos e cupons; membros da organizaÃ§Ã£o e admin gerenciam os cadastros da prÃ³pria organizaÃ§Ã£o.
+-- Policy: usuários autenticados visualizam parceiros ativos e cupons; membros da organização e admin gerenciam os cadastros da própria organização.
 drop policy if exists "Authenticated users can view active partner listings" on public.partner_listings;
 create policy "Authenticated users can view active partner listings"
   on public.partner_listings for select to authenticated
@@ -2893,7 +2899,7 @@ create trigger set_ad_campaigns_updated_at
 
 alter table public.ad_campaigns enable row level security;
 
--- Policy: membros da organizaÃ§Ã£o e administradores gerenciam as campanhas DrVet Ads da prÃ³pria empresa.
+-- Policy: membros da organização e administradores gerenciam as campanhas DrVet Ads da própria empresa.
 drop policy if exists "Org members and admins view ad campaigns" on public.ad_campaigns;
 create policy "Org members and admins view ad campaigns"
   on public.ad_campaigns for select to authenticated
@@ -2930,9 +2936,9 @@ create policy "Org owners and admins manage ad campaigns"
 
 
 -- ====================================================================
--- MIGRATION: 20261113000500_admin_integrations_and_checkout.sql
+-- 20261113000500_admin_integrations_and_checkout.sql
 -- ====================================================================
--- Fase 5 (ExpansÃ£o Stitch): Painel Master Admin, RBAC, IntegraÃ§Ãµes (Asaas/Mercado Pago/LiveKit/ERP) e Checkout de Teleconsulta.
+-- Fase 5 (Expansão Stitch): Painel Master Admin, RBAC, Integrações (Asaas/Mercado Pago/LiveKit/ERP) e Checkout de Teleconsulta.
 
 do $$
 begin
@@ -2969,7 +2975,7 @@ create trigger set_integration_configs_updated_at
 
 alter table public.integration_configs enable row level security;
 
--- Policy: apenas administradores globais ou owners/admins da prÃ³pria organizaÃ§Ã£o visualizam metadados de integraÃ§Ãµes (sem segredos).
+-- Policy: apenas administradores globais ou owners/admins da própria organização visualizam metadados de integrações (sem segredos).
 drop policy if exists "Admins and org owners view integration configs" on public.integration_configs;
 create policy "Admins and org owners view integration configs"
   on public.integration_configs for select to authenticated
@@ -2986,7 +2992,7 @@ create policy "Admins and org owners view integration configs"
     )
   );
 
--- Policy: apenas administradores globais ou owners/admins da prÃ³pria organizaÃ§Ã£o gerenciam integraÃ§Ãµes.
+-- Policy: apenas administradores globais ou owners/admins da própria organização gerenciam integrações.
 drop policy if exists "Admins and org owners manage integration configs" on public.integration_configs;
 create policy "Admins and org owners manage integration configs"
   on public.integration_configs for all to authenticated
@@ -3015,7 +3021,7 @@ create policy "Admins and org owners manage integration configs"
     )
   );
 
--- RPC para painel Master Admin listar usuÃ¡rios e papÃ©is RBAC.
+-- RPC para painel Master Admin listar usuários e papéis RBAC.
 create or replace function public.admin_list_users()
 returns setof public.profiles
 language plpgsql
@@ -3037,7 +3043,7 @@ $$;
 
 grant execute on function public.admin_list_users() to authenticated;
 
--- RPC para painel Master Admin atualizar o papel RBAC de um usuÃ¡rio com proteÃ§Ã£o contra autorrebaixamento.
+-- RPC para painel Master Admin atualizar o papel RBAC de um usuário com proteção contra autorrebaixamento.
 create or replace function public.admin_update_user_role(
   target_user uuid,
   next_role public.user_role
@@ -3055,7 +3061,7 @@ begin
   end if;
 
   if target_user = auth.uid() and next_role <> 'admin' then
-    raise exception 'NÃ£o Ã© permitido remover seu prÃ³prio acesso de administrador.';
+    raise exception 'Não é permitido remover seu próprio acesso de administrador.';
   end if;
 
   update public.profiles
@@ -3064,7 +3070,7 @@ begin
   returning * into updated_profile;
 
   if not found then
-    raise exception 'UsuÃ¡rio nÃ£o encontrado.';
+    raise exception 'Usuário não encontrado.';
   end if;
 
   return updated_profile;
@@ -3097,7 +3103,7 @@ declare
   created_order public.payment_orders;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.';
+    raise exception 'Autenticação necessária.';
   end if;
 
   select * into apt
@@ -3105,11 +3111,11 @@ begin
   where id = target_appointment;
 
   if not found or (apt.tutor_id <> actor_id and not public.is_admin()) then
-    raise exception 'Consulta nÃ£o encontrada ou sem permissÃ£o de pagamento.';
+    raise exception 'Consulta não encontrada ou sem permissão de pagamento.';
   end if;
 
   if apt.status = 'cancelled' then
-    raise exception 'NÃ£o Ã© possÃ­vel pagar uma consulta cancelada.';
+    raise exception 'Não é possível pagar uma consulta cancelada.';
   end if;
 
   if exists (
@@ -3117,7 +3123,7 @@ begin
     where appointment_id = target_appointment
       and status = 'paid'
   ) then
-    raise exception 'Esta consulta jÃ¡ possui pagamento confirmado.';
+    raise exception 'Esta consulta já possui pagamento confirmado.';
   end if;
 
   select * into pet_row from public.pets where id = apt.pet_id;
@@ -3134,7 +3140,7 @@ begin
       and active = true;
 
     if coupon_pct = 0 then
-      raise exception 'Cupom informado nÃ£o encontrado ou inativo.';
+      raise exception 'Cupom informado não encontrado ou inativo.';
     end if;
   end if;
 
@@ -3161,7 +3167,7 @@ begin
     apt.organization_id,
     apt.id,
     case when apt.kind = 'teleconsultation' then 'teleconsultation'::public.payment_kind else 'pharmacy'::public.payment_kind end,
-    'Atendimento VeterinÃ¡rio â€” ' || coalesce(pet_row.name, 'Pet'),
+    'Atendimento Veterinário — ' || coalesce(pet_row.name, 'Pet'),
     base_amount,
     discount_val,
     net_val,
@@ -3180,9 +3186,9 @@ grant execute on function public.create_teleconsultation_payment(uuid, public.pa
 
 
 -- ====================================================================
--- MIGRATION: 20261113000600_push_notifications.sql
+-- 20261113000600_push_notifications.sql
 -- ====================================================================
--- Fase 6: NotificaÃ§Ãµes Push (Web Push VAPID), PreferÃªncias de Lembrete e Alertas de Fila VeterinÃ¡ria.
+-- Fase 6: Notificações Push (Web Push VAPID), Preferências de Lembrete e Alertas de Fila Veterinária.
 
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -3302,7 +3308,7 @@ begin
   where p.id = new.pet_id;
 
   pet_name_text := coalesce(pet_name_text, 'Paciente');
-  formatted_when := to_char(new.starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+  formatted_when := to_char(new.starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
   kind_label := case when new.kind = 'teleconsultation' then 'Teleconsulta' else 'Presencial' end;
 
   if tg_op = 'INSERT' then
@@ -3319,8 +3325,8 @@ begin
       new.veterinarian_id,
       new.id,
       'vet_queue_new',
-      'Nova solicitaÃ§Ã£o na fila: ' || pet_name_text,
-      kind_label || ' solicitada para ' || formatted_when || '. Confirme na sua fila clÃ­nica.',
+      'Nova solicitação na fila: ' || pet_name_text,
+      kind_label || ' solicitada para ' || formatted_when || '. Confirme na sua fila clínica.',
       '/painel/veterinario',
       'queue-' || new.id::text
     )
@@ -3385,7 +3391,7 @@ begin
         new.id,
         'appointment_cancelled',
         'Agendamento cancelado na fila: ' || pet_name_text,
-        'O horÃ¡rio de ' || formatted_when || ' foi liberado.',
+        'O horário de ' || formatted_when || ' foi liberado.',
         '/agenda',
         'cancelled-vet-' || new.id::text
       )
@@ -3440,7 +3446,7 @@ begin
       and a.starts_at > now() - interval '5 minutes'
       and a.starts_at <= now() + make_interval(mins => lead_minutes)
   loop
-    formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+    formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
 
     insert into public.notifications (
       recipient_id,
@@ -3526,13 +3532,13 @@ end $$;
 
 
 -- ====================================================================
--- MIGRATION: 20261123000100_production_repairs_and_features.sql
+-- 20261123000100_production_repairs_and_features.sql
 -- ====================================================================
--- Migration 13: CorreÃ§Ãµes estruturais, catÃ¡logo pÃºblico seguro, receitas emitidas com QR,
--- notas fiscais, termos persistidos, atribuiÃ§Ã£o QR parceiro, solicitaÃ§Ãµes de perfil e liquidaÃ§Ã£o financeira.
+-- Migration 13: Correções estruturais, catálogo público seguro, receitas emitidas com QR,
+-- notas fiscais, termos persistidos, atribuição QR parceiro, solicitações de perfil e liquidação financeira.
 
 -- ============================================================================
--- 1. CATÃLOGO PÃšBLICO DE VETERINÃRIOS (SEM EXPOSIÃ‡ÃƒO DE PII)
+-- 1. CATÁLOGO PÚBLICO DE VETERINÁRIOS (SEM EXPOSIÇÃO DE PII)
 -- ============================================================================
 
 alter table public.veterinarian_profiles
@@ -3561,7 +3567,7 @@ begin
 end
 $$;
 
--- Permite leitura pÃºblica apenas dos catÃ¡logos comerciais sem PII (planos e parceiros ativos).
+-- Permite leitura pública apenas dos catálogos comerciais sem PII (planos e parceiros ativos).
 drop policy if exists "Anon can view active subscription plans" on public.subscription_plans;
 create policy "Anon can view active subscription plans"
   on public.subscription_plans for select to anon
@@ -3572,7 +3578,7 @@ create policy "Anon can view active partner listings"
   on public.partner_listings for select to anon
   using (active = true);
 
--- FunÃ§Ã£o pÃºblica segura que retorna somente dados profissionais pÃºblicos (sem email ou telefone).
+-- Função pública segura que retorna somente dados profissionais públicos (sem email ou telefone).
 create or replace function public.get_public_veterinarians()
 returns table (
   user_id uuid,
@@ -3596,7 +3602,7 @@ as $$
     vp.user_id,
     vp.organization_id,
     o.name as organization_name,
-    coalesce(nullif(btrim(p.display_name), ''), 'MÃ©dico-VeterinÃ¡rio') as display_name,
+    coalesce(nullif(btrim(p.display_name), ''), 'Médico-Veterinário') as display_name,
     vp.registration_number,
     vp.registration_region,
     vp.specialty,
@@ -3622,7 +3628,7 @@ $$;
 revoke all on function public.get_public_veterinarians() from public;
 grant execute on function public.get_public_veterinarians() to anon, authenticated;
 
--- RPC segura para o prÃ³prio veterinÃ¡rio atualizar honorÃ¡rio, bio e status online sem escalar status/papel.
+-- RPC segura para o próprio veterinário atualizar honorário, bio e status online sem escalar status/papel.
 create or replace function public.update_my_vet_profile(
   target_consultation_fee_cents integer,
   target_bio text default null,
@@ -3638,7 +3644,7 @@ declare
   updated_row public.veterinarian_profiles;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if target_consultation_fee_cents is null
@@ -3649,7 +3655,7 @@ begin
   end if;
 
   if target_bio is not null and char_length(target_bio) > 600 then
-    raise exception 'Biografia deve ter no mÃ¡ximo 600 caracteres.'
+    raise exception 'Biografia deve ter no máximo 600 caracteres.'
       using errcode = '22023';
   end if;
 
@@ -3663,7 +3669,7 @@ begin
   returning * into updated_row;
 
   if not found then
-    raise exception 'Perfil veterinÃ¡rio aprovado nÃ£o encontrado para sua conta.'
+    raise exception 'Perfil veterinário aprovado não encontrado para sua conta.'
       using errcode = 'P0002';
   end if;
 
@@ -3675,7 +3681,7 @@ revoke all on function public.update_my_vet_profile(integer, text, boolean) from
 grant execute on function public.update_my_vet_profile(integer, text, boolean) to authenticated;
 
 -- ============================================================================
--- 2. CORREÃ‡ÃƒO DA POLICY DE STORAGE (PET-AVATARS PARA VETERINÃRIOS DESIGNADOS)
+-- 2. CORREÇÃO DA POLICY DE STORAGE (PET-AVATARS PARA VETERINÁRIOS DESIGNADOS)
 -- ============================================================================
 
 drop policy if exists "Authorized users can read DrVet storage objects" on storage.objects;
@@ -3716,7 +3722,7 @@ create policy "Authorized users can read DrVet storage objects"
   );
 
 -- ============================================================================
--- 3. CIÃŠNCIA DE DOCUMENTOS E TERMOS LEGAIS PERSISTIDA NO BANCO
+-- 3. CIÊNCIA DE DOCUMENTOS E TERMOS LEGAIS PERSISTIDA NO BANCO
 -- ============================================================================
 
 create table if not exists public.legal_acknowledgements (
@@ -3753,7 +3759,7 @@ create policy "Users insert own legal acknowledgements"
   with check (user_id = (select auth.uid()));
 
 -- ============================================================================
--- 4. NOTAS FISCAIS DE SERVIÃ‡O (NFSe / CONCILIAÃ‡ÃƒO NO /comissoes)
+-- 4. NOTAS FISCAIS DE SERVIÇO (NFSe / CONCILIAÇÃO NO /comissoes)
 -- ============================================================================
 
 create table if not exists public.fiscal_invoices (
@@ -3823,7 +3829,7 @@ declare
   created_invoice public.fiscal_invoices;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if target_total_cents is null or target_total_cents <= 0 then
@@ -3831,15 +3837,15 @@ begin
   end if;
 
   if char_length(btrim(coalesce(target_period_label, ''))) not between 2 and 60 then
-    raise exception 'Informe uma competÃªncia vÃ¡lida.' using errcode = '22023';
+    raise exception 'Informe uma competência válida.' using errcode = '22023';
   end if;
 
   if char_length(clean_tax_id) not between 11 and 24 then
-    raise exception 'Informe um CPF ou CNPJ vÃ¡lido.' using errcode = '22023';
+    raise exception 'Informe um CPF ou CNPJ válido.' using errcode = '22023';
   end if;
 
   if target_provider not in ('drvet_fiscal', 'bling', 'omie') then
-    raise exception 'Emissor fiscal invÃ¡lido.' using errcode = '22023';
+    raise exception 'Emissor fiscal inválido.' using errcode = '22023';
   end if;
 
   select m.organization_id into target_org_id
@@ -3849,7 +3855,7 @@ begin
   limit 1;
 
   if target_org_id is null then
-    raise exception 'VocÃª precisa estar vinculado a uma clÃ­nica ou organizaÃ§Ã£o parceira para solicitar NFSe.'
+    raise exception 'Você precisa estar vinculado a uma clínica ou organização parceira para solicitar NFSe.'
       using errcode = '42501';
   end if;
 
@@ -3903,16 +3909,16 @@ declare
   updated_inv public.fiscal_invoices;
 begin
   if auth.uid() is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if next_status not in ('requested', 'issued', 'cancelled') then
-    raise exception 'Status fiscal invÃ¡lido.' using errcode = '22023';
+    raise exception 'Status fiscal inválido.' using errcode = '22023';
   end if;
 
   select * into inv from public.fiscal_invoices where id = target_invoice;
   if not found then
-    raise exception 'Nota fiscal nÃ£o encontrada.' using errcode = 'P0002';
+    raise exception 'Nota fiscal não encontrada.' using errcode = 'P0002';
   end if;
 
   if not (
@@ -3922,7 +3928,7 @@ begin
       array['owner', 'admin', 'billing']::public.organization_role[]
     )
   ) then
-    raise exception 'Sem permissÃ£o para alterar status fiscal.' using errcode = '42501';
+    raise exception 'Sem permissão para alterar status fiscal.' using errcode = '42501';
   end if;
 
   update public.fiscal_invoices
@@ -3940,7 +3946,7 @@ revoke all on function public.update_fiscal_invoice_status(uuid, text) from publ
 grant execute on function public.update_fiscal_invoice_status(uuid, text) to authenticated;
 
 -- ============================================================================
--- 5. ATRIBUIÃ‡ÃƒO DE CUPONS E QR CODE PARCEIRO (PERSISTÃŠNCIA NO ONBOARDING)
+-- 5. ATRIBUIÇÃO DE CUPONS E QR CODE PARCEIRO (PERSISTÊNCIA NO ONBOARDING)
 -- ============================================================================
 
 create table if not exists public.partner_attributions (
@@ -3999,11 +4005,11 @@ declare
   saved_row public.partner_attributions;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if char_length(normalized_coupon) not between 2 and 32 then
-    raise exception 'CÃ³digo de cupom invÃ¡lido.' using errcode = '22023';
+    raise exception 'Código de cupom inválido.' using errcode = '22023';
   end if;
 
   select * into listing
@@ -4014,7 +4020,7 @@ begin
   limit 1;
 
   if not found then
-    raise exception 'Cupom parceiro nÃ£o encontrado ou inativo.' using errcode = 'P0002';
+    raise exception 'Cupom parceiro não encontrado ou inativo.' using errcode = 'P0002';
   end if;
 
   update public.partner_attributions
@@ -4055,7 +4061,7 @@ revoke all on function public.record_partner_attribution(text) from public, anon
 grant execute on function public.record_partner_attribution(text) to authenticated;
 
 -- ============================================================================
--- 6. SOLICITAÃ‡Ã•ES DE CREDENCIAMENTO (VETERINÃRIO / PARCEIRO B2B) -> ADMIN
+-- 6. SOLICITAÇÕES DE CREDENCIAMENTO (VETERINÁRIO / PARCEIRO B2B) -> ADMIN
 -- ============================================================================
 
 create table if not exists public.role_applications (
@@ -4117,19 +4123,19 @@ declare
   created_app public.role_applications;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if target_requested_role not in ('veterinarian', 'partner') then
-    raise exception 'Tipo de credenciamento invÃ¡lido.' using errcode = '22023';
+    raise exception 'Tipo de credenciamento inválido.' using errcode = '22023';
   end if;
 
   if char_length(btrim(coalesce(target_organization_name, ''))) not between 2 and 140 then
-    raise exception 'Informe o nome da clÃ­nica, consultÃ³rio ou estabelecimento.' using errcode = '22023';
+    raise exception 'Informe o nome da clínica, consultório ou estabelecimento.' using errcode = '22023';
   end if;
 
   if char_length(btrim(coalesce(target_document_id, ''))) not between 2 and 32 then
-    raise exception 'Informe o CRMV (veterinÃ¡rio) ou CNPJ (parceiro).' using errcode = '22023';
+    raise exception 'Informe o CRMV (veterinário) ou CNPJ (parceiro).' using errcode = '22023';
   end if;
 
   if target_requested_role = 'veterinarian' and (clean_uf is null or clean_uf !~ '^[A-Z]{2}$') then
@@ -4144,7 +4150,7 @@ begin
     select 1 from public.role_applications
     where user_id = actor_id and status = 'pending'
   ) then
-    raise exception 'VocÃª jÃ¡ possui uma solicitaÃ§Ã£o em anÃ¡lise pela equipe.' using errcode = '23505';
+    raise exception 'Você já possui uma solicitação em análise pela equipe.' using errcode = '23505';
   end if;
 
   insert into public.role_applications (
@@ -4201,11 +4207,11 @@ begin
 
   select * into app from public.role_applications where id = target_application for update;
   if not found then
-    raise exception 'SolicitaÃ§Ã£o nÃ£o encontrada.' using errcode = 'P0002';
+    raise exception 'Solicitação não encontrada.' using errcode = 'P0002';
   end if;
 
   if app.status <> 'pending' then
-    raise exception 'Esta solicitaÃ§Ã£o jÃ¡ foi avaliada.' using errcode = '55000';
+    raise exception 'Esta solicitação já foi avaliada.' using errcode = '55000';
   end if;
 
   update public.role_applications
@@ -4273,7 +4279,7 @@ begin
         new_org_id,
         'pet_shop',
         app.organization_name,
-        coalesce(app.city, 'SÃ£o Paulo'),
+        coalesce(app.city, 'São Paulo'),
         coalesce(app.state, 'SP'),
         gen_coupon,
         15,
@@ -4290,7 +4296,7 @@ revoke all on function public.review_role_application(uuid, boolean, text) from 
 grant execute on function public.review_role_application(uuid, boolean, text) to authenticated;
 
 -- ============================================================================
--- 7. RECEITAS EMITIDAS COM VERIFICAÃ‡ÃƒO POR QR CODE E VISIBILIDADE AO TUTOR
+-- 7. RECEITAS EMITIDAS COM VERIFICAÇÃO POR QR CODE E VISIBILIDADE AO TUTOR
 -- ============================================================================
 
 alter table public.prescription_drafts
@@ -4326,7 +4332,7 @@ create policy "Tutors can read issued prescriptions for own pets"
     )
   );
 
--- Impede ediÃ§Ã£o de receita jÃ¡ emitida ao salvar rascunho.
+-- Impede edição de receita já emitida ao salvar rascunho.
 create or replace function public.save_prescription_draft(
   target_appointment uuid,
   target_items jsonb
@@ -4375,7 +4381,7 @@ begin
   where appointment_id = target_appointment;
 
   if found and existing_draft.status = 'issued' then
-    raise exception 'Esta receita jÃ¡ foi emitida oficialmente e nÃ£o pode ser alterada.'
+    raise exception 'Esta receita já foi emitida oficialmente e não pode ser alterada.'
       using errcode = '55000';
   end if;
 
@@ -4470,7 +4476,7 @@ declare
   gen_code text;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   select * into apt
@@ -4478,12 +4484,12 @@ begin
   where id = target_appointment;
 
   if not found then
-    raise exception 'Atendimento nÃ£o encontrado.' using errcode = 'P0002';
+    raise exception 'Atendimento não encontrado.' using errcode = 'P0002';
   end if;
 
   if apt.veterinarian_id <> actor_id
      or not public.is_approved_veterinarian(apt.organization_id, actor_id) then
-    raise exception 'Somente o veterinÃ¡rio responsÃ¡vel aprovado pode emitir a receita.'
+    raise exception 'Somente o veterinário responsável aprovado pode emitir a receita.'
       using errcode = '42501';
   end if;
 
@@ -4527,7 +4533,7 @@ begin
     apt.id,
     'appointment_confirmed',
     'Nova receita emitida para ' || coalesce(pet_name_text, 'seu pet'),
-    'CÃ³digo de verificaÃ§Ã£o ' || gen_code || ' disponÃ­vel para impressÃ£o ou uso na farmÃ¡cia.',
+    'Código de verificação ' || gen_code || ' disponível para impressão ou uso na farmácia.',
     '/receitas',
     'rx-' || draft.id::text
   )
@@ -4562,7 +4568,7 @@ as $$
     d.issued_at,
     p.name as pet_name,
     p.species,
-    coalesce(nullif(btrim(prof.display_name), ''), 'MÃ©dico-VeterinÃ¡rio') as veterinarian_name,
+    coalesce(nullif(btrim(prof.display_name), ''), 'Médico-Veterinário') as veterinarian_name,
     'CRMV-' || vp.registration_region || ' ' || vp.registration_number as crmv,
     jsonb_array_length(d.items) as items_count
   from public.prescription_drafts d
@@ -4579,7 +4585,7 @@ revoke all on function public.verify_prescription_code(text) from public;
 grant execute on function public.verify_prescription_code(text) to anon, authenticated;
 
 -- ============================================================================
--- 8. PAGAMENTOS PENDENTES COM PIX + LIQUIDAÃ‡ÃƒO AUTOMÃTICA EM COMISSÃ•ES
+-- 8. PAGAMENTOS PENDENTES COM PIX + LIQUIDAÇÃO AUTOMÁTICA EM COMISSÕES
 -- ============================================================================
 
 alter table public.payment_orders
@@ -4611,7 +4617,7 @@ begin
   for update;
 
   if not found then
-    raise exception 'Pedido de pagamento nÃ£o encontrado.' using errcode = 'P0002';
+    raise exception 'Pedido de pagamento não encontrado.' using errcode = 'P0002';
   end if;
 
   if actor_id is not null and not (
@@ -4624,7 +4630,7 @@ begin
       )
     )
   ) then
-    raise exception 'Apenas administradores, financeiro da clÃ­nica ou webhooks autorizados podem dar baixa no pagamento.'
+    raise exception 'Apenas administradores, financeiro da clínica ou webhooks autorizados podem dar baixa no pagamento.'
       using errcode = '42501';
   end if;
 
@@ -4735,7 +4741,7 @@ declare
   saved_order public.payment_orders;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   select * into apt
@@ -4743,12 +4749,12 @@ begin
   where id = target_appointment;
 
   if not found or (apt.tutor_id <> actor_id and not public.is_admin()) then
-    raise exception 'Consulta nÃ£o encontrada ou sem permissÃ£o de pagamento.'
+    raise exception 'Consulta não encontrada ou sem permissão de pagamento.'
       using errcode = '42501';
   end if;
 
   if apt.status = 'cancelled' then
-    raise exception 'NÃ£o Ã© possÃ­vel gerar cobranÃ§a para uma consulta cancelada.'
+    raise exception 'Não é possível gerar cobrança para uma consulta cancelada.'
       using errcode = '22023';
   end if;
 
@@ -4756,7 +4762,7 @@ begin
     select 1 from public.payment_orders
     where appointment_id = target_appointment and status = 'paid'
   ) then
-    raise exception 'Esta consulta jÃ¡ possui pagamento confirmado.'
+    raise exception 'Esta consulta já possui pagamento confirmado.'
       using errcode = '23505';
   end if;
 
@@ -4787,7 +4793,7 @@ begin
     where upper(coupon_code) = effective_coupon and active = true;
 
     if coupon_pct = 0 then
-      raise exception 'Cupom informado nÃ£o encontrado ou inativo.'
+      raise exception 'Cupom informado não encontrado ou inativo.'
         using errcode = '22023';
     end if;
   end if;
@@ -4836,7 +4842,7 @@ begin
     apt.organization_id,
     apt.id,
     case when apt.kind = 'teleconsultation' then 'teleconsultation'::public.payment_kind else 'pharmacy'::public.payment_kind end,
-    'Atendimento VeterinÃ¡rio â€” ' || coalesce(pet_row.name, 'Pet'),
+    'Atendimento Veterinário — ' || coalesce(pet_row.name, 'Pet'),
     vet_fee,
     discount_val,
     net_val,
@@ -4855,7 +4861,7 @@ $$;
 revoke all on function public.create_pending_appointment_order(uuid, public.payment_method, text, text, text) from public, anon;
 grant execute on function public.create_pending_appointment_order(uuid, public.payment_method, text, text, text) to authenticated;
 
--- Atualiza create_teleconsultation_payment para usar honorÃ¡rio real do veterinÃ¡rio e registrar comissÃ£o.
+-- Atualiza create_teleconsultation_payment para usar honorário real do veterinário e registrar comissão.
 create or replace function public.create_teleconsultation_payment(
   target_appointment uuid,
   target_method public.payment_method default 'pix',
@@ -4870,7 +4876,7 @@ declare
   created_order public.payment_orders;
 begin
   if not public.is_admin() then
-    -- Tutores geram cobranÃ§a pendente (PIX QR / gateway) via create_pending_appointment_order.
+    -- Tutores geram cobrança pendente (PIX QR / gateway) via create_pending_appointment_order.
     return public.create_pending_appointment_order(target_appointment, target_method, target_coupon, null, null);
   end if;
 
@@ -4880,7 +4886,7 @@ end;
 $$;
 
 -- ============================================================================
--- 9. REALTIME PUBLICATION COMPLETA PARA MENSAGENS, SESSÃ•ES E PAGAMENTOS
+-- 9. REALTIME PUBLICATION COMPLETA PARA MENSAGENS, SESSÕES E PAGAMENTOS
 -- ============================================================================
 
 do $$
@@ -4907,7 +4913,7 @@ end
 $$;
 
 -- ============================================================================
--- 10. CONTA DE REPASSE / CHAVE PIX DO VETERINÃRIO
+-- 10. CONTA DE REPASSE / CHAVE PIX DO VETERINÁRIO
 -- ============================================================================
 
 grant insert, update on table public.payout_accounts to authenticated;
@@ -4931,19 +4937,19 @@ declare
   saved_account public.payout_accounts;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if clean_provider not in ('asaas', 'mercadopago') then
-    raise exception 'Provedor invÃ¡lido. Escolha asaas ou mercadopago.' using errcode = '22023';
+    raise exception 'Provedor inválido. Escolha asaas ou mercadopago.' using errcode = '22023';
   end if;
 
   if char_length(clean_label) not between 3 and 160 then
-    raise exception 'Informe a identificaÃ§Ã£o da conta bancÃ¡ria ou titular.' using errcode = '22023';
+    raise exception 'Informe a identificação da conta bancária ou titular.' using errcode = '22023';
   end if;
 
   if char_length(clean_pix) not between 5 and 120 then
-    raise exception 'Informe uma chave PIX vÃ¡lida.' using errcode = '22023';
+    raise exception 'Informe uma chave PIX válida.' using errcode = '22023';
   end if;
 
   select coalesce(vp.organization_id, m.organization_id) into target_org_id
@@ -4955,7 +4961,7 @@ begin
   limit 1;
 
   if target_org_id is null then
-    raise exception 'Vincule-se a uma clÃ­nica ou credencie-se como veterinÃ¡rio para configurar repasses.'
+    raise exception 'Vincule-se a uma clínica ou credencie-se como veterinário para configurar repasses.'
       using errcode = '42501';
   end if;
 
@@ -4991,7 +4997,7 @@ revoke all on function public.upsert_my_payout_account(text, text, text) from pu
 grant execute on function public.upsert_my_payout_account(text, text, text) to authenticated;
 
 -- ============================================================================
--- 11. PERMISSÃ•ES EXPLÃCITAS DE TABELAS E FUNÃ‡Ã•ES (GRANTS + RLS)
+-- 11. PERMISSÕES EXPLÍCITAS DE TABELAS E FUNÇÕES (GRANTS + RLS)
 -- ============================================================================
 
 grant select on table public.pets to authenticated;
@@ -5007,7 +5013,7 @@ grant insert, update, delete on table
 grant execute on function public.settle_payment_order(uuid, text) to authenticated, service_role;
 
 -- ============================================================================
--- 12. BACKFILL DE PERFIS PARA USUÃRIOS JÃ EXISTENTES EM auth.users
+-- 12. BACKFILL DE PERFIS PARA USUÁRIOS JÁ EXISTENTES EM auth.users
 -- ============================================================================
 
 insert into public.profiles (id, display_name, email, role)
@@ -5117,15 +5123,15 @@ notify pgrst, 'reload schema';
 
 
 -- ====================================================================
--- MIGRATION: 20261124000100_security_indexes_and_audit_logs.sql
+-- 20261124000100_security_indexes_and_audit_logs.sql
 -- ====================================================================
--- Fase 3 / Fase 5 (Incremental): Ãndices para paginaÃ§Ã£o/filtros, reforÃ§o de grant em pets e tabela audit_logs.
--- Migration incremental segura (nÃ£o altera histÃ³rico das migrations anteriores 1..13).
+-- Fase 3 / Fase 5 (Incremental): Índices para paginação/filtros, reforço de grant em pets e tabela audit_logs.
+-- Migration incremental segura (não altera histórico das migrations anteriores 1..13).
 
--- 1. ReforÃ§o idempotente de permissÃ£o SELECT em public.pets para usuÃ¡rios autenticados (sujeito Ã s polÃ­ticas RLS).
+-- 1. Reforço idempotente de permissão SELECT em public.pets para usuários autenticados (sujeito às políticas RLS).
 grant select on table public.pets to authenticated;
 
--- 2. Ãndices compostos para paginaÃ§Ã£o e filtragem por tutor, veterinÃ¡rio, clÃ­nica, status e perÃ­odo.
+-- 2. Índices compostos para paginação e filtragem por tutor, veterinário, clínica, status e período.
 create index if not exists pets_owner_name_idx
   on public.pets (owner_id, name);
 
@@ -5177,12 +5183,12 @@ notify pgrst, 'reload schema';
 
 
 -- ====================================================================
--- MIGRATION: 20261124000200_mvp_architecture_readiness.sql
+-- 20261124000200_mvp_architecture_readiness.sql
 -- ====================================================================
--- Migration 15 (FASE 6 â€” ProntidÃ£o de Arquitetura MVP):
--- 1) IdempotÃªncia e auditoria de webhooks financeiros (webhook_events)
--- 2) Consentimento bilateral LGPD/CFMV para gravaÃ§Ã£o de teleconsulta (teleconsultation_consents + RPC record_teleconsultation_consent)
--- 3) Fila desacoplada de notificaÃ§Ãµes E-mail / WhatsApp / Push (notification_outbox)
+-- Migration 15 (FASE 6 — Prontidão de Arquitetura MVP):
+-- 1) Idempotência e auditoria de webhooks financeiros (webhook_events)
+-- 2) Consentimento bilateral LGPD/CFMV para gravação de teleconsulta (teleconsultation_consents + RPC record_teleconsultation_consent)
+-- 3) Fila desacoplada de notificações E-mail / WhatsApp / Push (notification_outbox)
 
 create table if not exists public.webhook_events (
   id uuid primary key default gen_random_uuid(),
@@ -5263,7 +5269,7 @@ declare
   vet_active boolean;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   select * into sess
@@ -5271,15 +5277,15 @@ begin
   where id = target_session;
 
   if not found then
-    raise exception 'SessÃ£o de teleconsulta nÃ£o encontrada.' using errcode = 'P0002';
+    raise exception 'Sessão de teleconsulta não encontrada.' using errcode = 'P0002';
   end if;
 
   if actor_id <> sess.tutor_id and actor_id <> sess.veterinarian_id then
-    raise exception 'Somente o tutor ou o veterinÃ¡rio da sessÃ£o pode registrar consentimento prÃ³prio.' using errcode = '42501';
+    raise exception 'Somente o tutor ou o veterinário da sessão pode registrar consentimento próprio.' using errcode = '42501';
   end if;
 
   if sess.status = 'ended' then
-    raise exception 'NÃ£o Ã© possÃ­vel alterar consentimento de uma sessÃ£o jÃ¡ encerrada.' using errcode = '55000';
+    raise exception 'Não é possível alterar consentimento de uma sessão já encerrada.' using errcode = '55000';
   end if;
 
   insert into public.teleconsultation_consents (
@@ -5372,13 +5378,13 @@ notify pgrst, 'reload schema';
 
 
 -- ====================================================================
--- MIGRATION: 20261125000100_vet_photo_and_facial_biometrics.sql
+-- 20261125000100_vet_photo_and_facial_biometrics.sql
 -- ====================================================================
--- Migration 16: Foto profissional no cadastro de veterinÃ¡rio (vet-avatars + avatar_path)
+-- Migration 16: Foto profissional no cadastro de veterinário (vet-avatars + avatar_path)
 -- e sistema completo de Biometria Facial no login (facial_biometrics + facial_biometric_verifications).
 
 -- ============================================================================
--- 1. LOCAL DA FOTO DO VETERINÃRIO (COLUNAS + BUCKET + POLICIES)
+-- 1. LOCAL DA FOTO DO VETERINÁRIO (COLUNAS + BUCKET + POLICIES)
 -- ============================================================================
 
 alter table public.profiles
@@ -5534,7 +5540,7 @@ create policy "Authorized users can delete veterinarian avatars"
   );
 
 -- ============================================================================
--- 2. ATUALIZAÃ‡ÃƒO DAS RPCS DE CADASTRO E CATÃLOGO DE VETERINÃRIOS COM FOTO
+-- 2. ATUALIZAÇÃO DAS RPCS DE CADASTRO E CATÁLOGO DE VETERINÁRIOS COM FOTO
 -- ============================================================================
 
 drop function if exists public.get_public_veterinarians();
@@ -5562,7 +5568,7 @@ as $$
     vp.user_id,
     vp.organization_id,
     o.name as organization_name,
-    coalesce(nullif(btrim(p.display_name), ''), 'MÃ©dico-VeterinÃ¡rio') as display_name,
+    coalesce(nullif(btrim(p.display_name), ''), 'Médico-Veterinário') as display_name,
     vp.registration_number,
     vp.registration_region,
     vp.specialty,
@@ -5627,7 +5633,7 @@ begin
   end if;
 
   if clean_avatar is not null and (char_length(clean_avatar) not between 5 and 300 or position('..' in clean_avatar) > 0) then
-    raise exception 'Caminho da foto profissional invÃ¡lido.' using errcode = '22023';
+    raise exception 'Caminho da foto profissional inválido.' using errcode = '22023';
   end if;
 
   insert into public.organization_memberships (organization_id, user_id, role)
@@ -5682,7 +5688,7 @@ declare
   updated_row public.veterinarian_profiles;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if target_consultation_fee_cents is null
@@ -5693,12 +5699,12 @@ begin
   end if;
 
   if target_bio is not null and char_length(target_bio) > 600 then
-    raise exception 'Biografia deve ter no mÃ¡ximo 600 caracteres.'
+    raise exception 'Biografia deve ter no máximo 600 caracteres.'
       using errcode = '22023';
   end if;
 
   if clean_avatar is not null and (char_length(clean_avatar) not between 5 and 300 or position('..' in clean_avatar) > 0) then
-    raise exception 'Caminho da foto profissional invÃ¡lido.' using errcode = '22023';
+    raise exception 'Caminho da foto profissional inválido.' using errcode = '22023';
   end if;
 
   update public.veterinarian_profiles
@@ -5712,7 +5718,7 @@ begin
   returning * into updated_row;
 
   if not found then
-    raise exception 'Perfil veterinÃ¡rio aprovado nÃ£o encontrado para sua conta.'
+    raise exception 'Perfil veterinário aprovado não encontrado para sua conta.'
       using errcode = 'P0002';
   end if;
 
@@ -5754,19 +5760,19 @@ declare
   created_app public.role_applications;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if target_requested_role not in ('veterinarian', 'partner') then
-    raise exception 'Tipo de credenciamento invÃ¡lido.' using errcode = '22023';
+    raise exception 'Tipo de credenciamento inválido.' using errcode = '22023';
   end if;
 
   if char_length(btrim(coalesce(target_organization_name, ''))) not between 2 and 140 then
-    raise exception 'Informe o nome da clÃ­nica, consultÃ³rio ou estabelecimento.' using errcode = '22023';
+    raise exception 'Informe o nome da clínica, consultório ou estabelecimento.' using errcode = '22023';
   end if;
 
   if char_length(btrim(coalesce(target_document_id, ''))) not between 2 and 32 then
-    raise exception 'Informe o CRMV (veterinÃ¡rio) ou CNPJ (parceiro).' using errcode = '22023';
+    raise exception 'Informe o CRMV (veterinário) ou CNPJ (parceiro).' using errcode = '22023';
   end if;
 
   if target_requested_role = 'veterinarian' and (clean_uf is null or clean_uf !~ '^[A-Z]{2}$') then
@@ -5778,14 +5784,14 @@ begin
   end if;
 
   if clean_avatar is not null and (char_length(clean_avatar) not between 5 and 300 or position('..' in clean_avatar) > 0) then
-    raise exception 'Caminho da foto profissional invÃ¡lido.' using errcode = '22023';
+    raise exception 'Caminho da foto profissional inválido.' using errcode = '22023';
   end if;
 
   if exists (
     select 1 from public.role_applications
     where user_id = actor_id and status = 'pending'
   ) then
-    raise exception 'VocÃª jÃ¡ possui uma solicitaÃ§Ã£o em anÃ¡lise pela equipe.' using errcode = '23505';
+    raise exception 'Você já possui uma solicitação em análise pela equipe.' using errcode = '23505';
   end if;
 
   insert into public.role_applications (
@@ -5851,11 +5857,11 @@ begin
 
   select * into app from public.role_applications where id = target_application for update;
   if not found then
-    raise exception 'SolicitaÃ§Ã£o nÃ£o encontrada.' using errcode = 'P0002';
+    raise exception 'Solicitação não encontrada.' using errcode = 'P0002';
   end if;
 
   if app.status <> 'pending' then
-    raise exception 'Esta solicitaÃ§Ã£o jÃ¡ foi avaliada.' using errcode = '55000';
+    raise exception 'Esta solicitação já foi avaliada.' using errcode = '55000';
   end if;
 
   update public.role_applications
@@ -5928,7 +5934,7 @@ begin
         new_org_id,
         'pet_shop',
         app.organization_name,
-        coalesce(app.city, 'SÃ£o Paulo'),
+        coalesce(app.city, 'São Paulo'),
         coalesce(app.state, 'SP'),
         gen_coupon,
         15,
@@ -5945,7 +5951,7 @@ revoke all on function public.review_role_application(uuid, boolean, text) from 
 grant execute on function public.review_role_application(uuid, boolean, text) to authenticated;
 
 -- ============================================================================
--- 3. SISTEMA DE BIOMETRIA FACIAL (CADASTRO E VALIDAÃ‡ÃƒO NO LOGIN)
+-- 3. SISTEMA DE BIOMETRIA FACIAL (CADASTRO E VALIDAÇÃO NO LOGIN)
 -- ============================================================================
 
 create table if not exists public.facial_biometrics (
@@ -6028,17 +6034,17 @@ declare
   saved_row public.facial_biometrics;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   if clean_hash !~ '^[a-f0-9]{64}$' then
-    raise exception 'Assinatura biomÃ©trica invÃ¡lida.' using errcode = '22023';
+    raise exception 'Assinatura biométrica inválida.' using errcode = '22023';
   end if;
 
   if target_descriptor_vector is null
      or jsonb_typeof(target_descriptor_vector) <> 'array'
      or jsonb_array_length(target_descriptor_vector) not between 32 and 256 then
-    raise exception 'Descritor facial invÃ¡lido.' using errcode = '22023';
+    raise exception 'Descritor facial inválido.' using errcode = '22023';
   end if;
 
   if target_liveness_score is null or target_liveness_score < 0.55 or target_liveness_score > 1 then
@@ -6124,7 +6130,7 @@ declare
   created_log public.facial_biometric_verifications;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   select * into bio
@@ -6181,7 +6187,7 @@ declare
   bio public.facial_biometrics;
 begin
   if actor_id is null then
-    raise exception 'AutenticaÃ§Ã£o necessÃ¡ria.' using errcode = '42501';
+    raise exception 'Autenticação necessária.' using errcode = '42501';
   end if;
 
   update public.facial_biometrics
@@ -6215,11 +6221,11 @@ notify pgrst, 'reload schema';
 
 
 -- ====================================================================
--- MIGRATION: 20261126000100_individual_vet_agenda_and_comms.sql
+-- 20261126000100_individual_vet_agenda_and_comms.sql
 -- ====================================================================
--- Fase 11: Agenda Individual por VeterinÃ¡rio & Comunicados Individuais de Agenda.
+-- Fase 11: Agenda Individual por Veterinário & Comunicados Individuais de Agenda.
 
--- 1. Ampliar os tipos de notificaÃ§Ã£o para suportar lembretes e comunicados individuais da agenda do veterinÃ¡rio.
+-- 1. Ampliar os tipos de notificação para suportar lembretes e comunicados individuais da agenda do veterinário.
 do $$
 declare
   constraint_name_row record;
@@ -6257,7 +6263,7 @@ create index if not exists idx_availability_vet_starts_at
 create index if not exists idx_appointments_vet_starts_at
   on public.appointments (veterinarian_id, starts_at);
 
--- 2. Trigger de movimentaÃ§Ãµes de agendamento: comunica estritamente o veterinÃ¡rio dono da agenda e o tutor.
+-- 2. Trigger de movimentações de agendamento: comunica estritamente o veterinário dono da agenda e o tutor.
 create or replace function public.notify_on_appointment_change()
 returns trigger
 language plpgsql
@@ -6274,7 +6280,7 @@ begin
   where p.id = new.pet_id;
 
   pet_name_text := coalesce(pet_name_text, 'Paciente');
-  formatted_when := to_char(new.starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+  formatted_when := to_char(new.starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
   kind_label := case when new.kind = 'teleconsultation' then 'Teleconsulta' else 'Presencial' end;
 
   if tg_op = 'INSERT' then
@@ -6376,7 +6382,7 @@ begin
         new.veterinarian_id,
         new.id,
         'appointment_cancelled',
-        'HorÃ¡rio liberado na sua agenda: ' || pet_name_text,
+        'Horário liberado na sua agenda: ' || pet_name_text,
         'O atendimento de ' || formatted_when || ' foi cancelado e a janela retornou para sua agenda individual.',
         '/agenda',
         'cancelled-vet-' || new.id::text
@@ -6389,7 +6395,7 @@ begin
 end;
 $$;
 
--- 3. Lembretes individuais de consulta para tutor E para o veterinÃ¡rio dono da agenda.
+-- 3. Lembretes individuais de consulta para tutor E para o veterinário dono da agenda.
 create or replace function public.enqueue_appointment_reminders()
 returns setof public.notifications
 language plpgsql
@@ -6430,7 +6436,7 @@ begin
       and a.starts_at > now() - interval '5 minutes'
       and a.starts_at <= now() + make_interval(mins => tutor_lead_minutes)
   loop
-    formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+    formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
 
     insert into public.notifications (
       recipient_id,
@@ -6495,7 +6501,7 @@ begin
         and a.starts_at > now() - interval '5 minutes'
         and a.starts_at <= now() + make_interval(mins => vet_lead_minutes)
     loop
-      formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+      formatted_when := to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
 
       insert into public.notifications (
         recipient_id,
@@ -6510,9 +6516,9 @@ begin
         caller_id,
         apt.id,
         'vet_agenda_reminder',
-        'Sua agenda individual: ' || apt.pet_name || ' Ã s ' || to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'HH24:MI'),
+        'Sua agenda individual: ' || apt.pet_name || ' às ' || to_char(apt.starts_at at time zone 'America/Sao_Paulo', 'HH24:MI'),
         case when apt.kind = 'teleconsultation' then 'Teleconsulta' else 'Atendimento presencial' end
-          || ' (' || case when apt.status = 'confirmed' then 'confirmado' else 'aguardando confirmaÃ§Ã£o' end || ')'
+          || ' (' || case when apt.status = 'confirmed' then 'confirmado' else 'aguardando confirmação' end || ')'
           || ' agendado na sua agenda individual para ' || formatted_when || '.',
         case when apt.kind = 'teleconsultation' then '/teleconsulta?appointmentId=' || apt.id::text else '/agenda' end,
         'vet-reminder-' || apt.id::text || '-' || vet_lead_minutes::text
@@ -6530,7 +6536,7 @@ begin
 end;
 $$;
 
--- 4. Comunicado individual consolidado da agenda do veterinÃ¡rio (estritamente veterinarian_id = auth.uid()).
+-- 4. Comunicado individual consolidado da agenda do veterinário (estritamente veterinarian_id = auth.uid()).
 create or replace function public.enqueue_vet_agenda_summary(force_new boolean default false)
 returns setof public.notifications
 language plpgsql
@@ -6540,7 +6546,7 @@ as $$
 declare
   caller_id uuid := auth.uid();
   is_vet boolean := false;
-  vet_name text := 'VeterinÃ¡rio(a)';
+  vet_name text := 'Veterinário(a)';
   confirmed_count integer := 0;
   pending_count integer := 0;
   open_slots_count integer := 0;
@@ -6575,7 +6581,7 @@ begin
       using errcode = '42501';
   end if;
 
-  select coalesce(nullif(trim(pr.display_name), ''), 'VeterinÃ¡rio(a)')
+  select coalesce(nullif(trim(pr.display_name), ''), 'Veterinário(a)')
   into vet_name
   from public.profiles pr
   where pr.id = caller_id;
@@ -6611,12 +6617,12 @@ begin
   order by a.starts_at asc
   limit 1;
 
-  summary_title := 'Comunicado da Agenda Individual Â· ' || vet_name;
+  summary_title := 'Comunicado da Agenda Individual · ' || vet_name;
 
   if next_starts_at is not null then
-    next_when := to_char(next_starts_at at time zone 'America/Sao_Paulo', 'DD/MM Ã s HH24:MI');
+    next_when := to_char(next_starts_at at time zone 'America/Sao_Paulo', 'DD/MM às HH24:MI');
     summary_body := format(
-      'PrÃ³ximos 7 dias da sua agenda: %s confirmada(s), %s pendente(s) e %s horÃ¡rio(s) aberto(s). PrÃ³ximo atendimento: %s em %s.',
+      'Próximos 7 dias da sua agenda: %s confirmada(s), %s pendente(s) e %s horário(s) aberto(s). Próximo atendimento: %s em %s.',
       confirmed_count,
       pending_count,
       open_slots_count,
@@ -6625,7 +6631,7 @@ begin
     );
   else
     summary_body := format(
-      'PrÃ³ximos 7 dias da sua agenda: %s confirmada(s), %s pendente(s) e %s horÃ¡rio(s) aberto(s) para novos agendamentos.',
+      'Próximos 7 dias da sua agenda: %s confirmada(s), %s pendente(s) e %s horário(s) aberto(s) para novos agendamentos.',
       confirmed_count,
       pending_count,
       open_slots_count
@@ -6671,4 +6677,196 @@ grant execute on function public.enqueue_vet_agenda_summary(boolean) to authenti
 
 notify pgrst, 'reload schema';
 
+
+-- ====================================================================
+-- 20261208000100_tenant_foundation.sql
+-- ====================================================================
+-- T04 — Fundação do tenant sobre public.organizations.
+-- Cada organização (pet shop, clínica ou parceiro) é um tenant. Não há tabela paralela:
+-- apenas slug, tipo, status e branding são adicionados a public.organizations.
+-- Migration incremental e idempotente. Aplicar somente em desenvolvimento ou staging.
+
+-- 1. Tipos ---------------------------------------------------------------------------------
+do $$
+begin
+  if not exists (
+    select 1 from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public' and t.typname = 'organization_kind'
+  ) then
+    create type public.organization_kind as enum ('pet_shop', 'clinic', 'partner');
+  end if;
+
+  if not exists (
+    select 1 from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public' and t.typname = 'organization_status'
+  ) then
+    create type public.organization_status as enum ('active', 'suspended');
+  end if;
+end;
+$$;
+
+-- 2. Colunas -------------------------------------------------------------------------------
+alter table public.organizations
+  add column if not exists slug text,
+  add column if not exists kind public.organization_kind not null default 'partner',
+  add column if not exists status public.organization_status not null default 'active',
+  add column if not exists branding jsonb not null default '{}'::jsonb;
+
+-- 3. Geração de slug -----------------------------------------------------------------------
+-- Slug base = nome em minúsculas sem acentos, apenas a-z e 0-9 separados por hífen,
+-- limitado a 40 caracteres, mais os 8 primeiros caracteres do id para garantir unicidade.
+create or replace function public.generate_organization_slug(
+  organization_name text,
+  organization_id uuid
+)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when base = '' then 'org-' || substr(organization_id::text, 1, 8)
+    else base || '-' || substr(organization_id::text, 1, 8)
+  end
+  from (
+    select btrim(
+      left(
+        btrim(
+          regexp_replace(
+            translate(
+              lower(coalesce(organization_name, '')),
+              'áàâãäéèêëíìîïóòôõöúùûüç',
+              'aaaaaeeeeiiiiooooouuuuc'
+            ),
+            '[^a-z0-9]+',
+            '-',
+            'g'
+          ),
+          '-'
+        ),
+        40
+      ),
+      '-'
+    ) as base
+  ) s;
+$$;
+
+create or replace function public.set_organization_slug()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.slug is null or btrim(new.slug) = '' then
+    new.slug := public.generate_organization_slug(new.name, new.id);
+  else
+    new.slug := lower(btrim(new.slug));
+  end if;
+  return new;
+end;
+$$;
+
+-- Preenche as organizações já existentes.
+update public.organizations
+set slug = public.generate_organization_slug(name, id)
+where slug is null or btrim(slug) = '';
+
+drop trigger if exists organizations_set_slug on public.organizations;
+create trigger organizations_set_slug
+  before insert or update of slug on public.organizations
+  for each row execute function public.set_organization_slug();
+
+-- 4. Restrições e índices ------------------------------------------------------------------
+alter table public.organizations
+  alter column slug set not null;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'organizations_slug_format_check'
+      and conrelid = 'public.organizations'::regclass
+  ) then
+    alter table public.organizations
+      add constraint organizations_slug_format_check
+      check (
+        char_length(slug) between 3 and 63
+        and slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'organizations_branding_check'
+      and conrelid = 'public.organizations'::regclass
+  ) then
+    alter table public.organizations
+      add constraint organizations_branding_check
+      check (
+        jsonb_typeof(branding) = 'object'
+        and octet_length(branding::text) <= 4096
+      );
+  end if;
+end;
+$$;
+
+create unique index if not exists organizations_slug_unique_idx
+  on public.organizations (slug);
+
+create index if not exists organizations_kind_status_idx
+  on public.organizations (kind, status);
+
+-- 5. Atualização de branding pelo dono ou administrador da organização -------------------------
+-- A política de leitura e a de administrador global já existem. Para o dono da organização
+-- alterar somente o branding (e nunca tipo ou status), a escrita ocorre por esta função.
+create or replace function public.update_organization_branding(
+  target_organization_id uuid,
+  new_branding jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  if new_branding is null
+     or jsonb_typeof(new_branding) <> 'object'
+     or octet_length(new_branding::text) > 4096 then
+    raise exception 'Branding must be a JSON object with up to 4096 bytes'
+      using errcode = '22023';
+  end if;
+
+  if not (
+    public.is_admin()
+    or exists (
+      select 1
+      from public.organization_memberships m
+      where m.organization_id = target_organization_id
+        and m.user_id = auth.uid()
+        and m.role in ('owner', 'admin')
+    )
+  ) then
+    raise exception 'Not allowed to update this organization' using errcode = '42501';
+  end if;
+
+  update public.organizations
+  set branding = new_branding
+  where id = target_organization_id;
+
+  if not found then
+    raise exception 'Organization not found' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function public.update_organization_branding(uuid, jsonb) from public, anon;
+grant execute on function public.update_organization_branding(uuid, jsonb) to authenticated;
+
+notify pgrst, 'reload schema';
 
