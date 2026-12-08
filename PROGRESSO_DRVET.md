@@ -2,7 +2,7 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-07 10:15 (America/Sao_Paulo)
+- Última atualização: 2026-12-08 07:45 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
 - Tarefa atual: T02 (bloqueada), T03 (bloqueada)
@@ -64,7 +64,7 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 
 ## Bloqueios do usuário
 
-- T02: a instalação de pacotes está desativada na sessão em que a tarefa foi tentada (`node_modules` ausente). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
+- T02: tentado de novo em 2026-12-08; `npm ci` falha com `ENOTFOUND registry.npmjs.org` (rede de pacotes desativada nesta conversa). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
 - T03: o usuário confirmou que o banco é Supabase e pediu recomendação. Recomendação: criar um projeto novo `drvet-staging` na região sa-east-1 (a organização está no plano gratuito, com `ifreelancer-brasil` ativo e `televet` pausado). Aguardando o ok do usuário para criar. O código aponta para `waevrpxnuztvgwvvxwne`, que não aparece na conta conectada; o projeto `televet` (`griohqwryktqupvcfskh`) está pausado.
 - T20: o usuário pediu explicação do provedor, custo e finalidade (explicado em 2026-12-07); falta decidir se vai contratar e qual provedor.
 - T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
@@ -83,4 +83,5 @@ Com a instalação de pacotes liberada, rodar `npm ci` e depois `npm run typeche
 
 ## Registro por dia
 
+- 2026-12-08: retomada; T02 tentada de novo e continua bloqueada (ENOTFOUND); sem alterações de código, pois todas as tarefas seguintes exigem build e testes. Aguardando o usuário: ok para criar `drvet-staging` (T03) e uma conversa nova com a rede de pacotes liberada (T02).
 - 2026-12-07: T01 concluída; T02 e T03 bloqueadas; T20 sinalizada como bloqueada. T15 desbloqueada após resposta do usuário (todos os tipos).
