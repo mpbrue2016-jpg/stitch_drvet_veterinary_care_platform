@@ -2,7 +2,7 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-08 08:00 (America/Sao_Paulo)
+- Última atualização: 2026-12-08 08:10 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
 - Tarefa atual: T02 (bloqueada), T03 (bloqueada)
@@ -65,7 +65,7 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 ## Bloqueios do usuário
 
 - T02: tentado de novo em 2026-12-08; `npm ci` falha com `ENOTFOUND registry.npmjs.org` (rede de pacotes desativada nesta conversa). Liberar o acesso à rede para pacotes e abrir uma sessão nova, ou rodar `npm ci` na máquina do usuário.
-- T03: o usuário autorizou criar `drvet-staging` (2026-12-08), mas o Supabase recusou: a organização `mpbrue2016-jpg's Org` (plano gratuito) já está no limite de 2 projetos gratuitos ativos. Opções: (a) fazer upgrade da organização para o plano Pro; (b) liberar uma vaga removendo ou pausando um projeto gratuito que o usuário não use (o `ifreelancer-brasil` é de outro app e não foi tocado); (c) usar um projeto existente. Aguardando a decisão do usuário.
+- T03: o usuário autorizou criar `drvet-staging` (2026-12-08), mas o Supabase recusou: a organização `mpbrue2016-jpg's Org` (plano gratuito) já está no limite de 2 projetos gratuitos ativos. Opções: (a) fazer upgrade da organização para o plano Pro; (b) liberar uma vaga removendo ou pausando um projeto gratuito que o usuário não use (o `ifreelancer-brasil` é de outro app e não foi tocado); (c) usar um projeto existente. O usuário escolheu a opção (c), reaproveitar o `televet`, mas a reativação foi recusada pelo mesmo limite: a conta já tem 2 projetos gratuitos ativos (só o `ifreelancer-brasil` é visível aqui; o outro pode estar em outra organização). Para seguir, o usuário precisa pausar ou excluir um projeto gratuito ativo (ou fazer o upgrade para o Pro). Depois, restaurar o `televet`, conferir se está vazio e só então aplicar as migrations.
 - T20: o usuário pediu explicação do provedor, custo e finalidade (explicado em 2026-12-07); falta decidir se vai contratar e qual provedor.
 - T07, T12, T19: fornecer as chaves de Mercado Pago, LiveKit, Resend e Twilio quando chegar a vez de cada tarefa.
 
@@ -83,6 +83,7 @@ Com a instalação de pacotes liberada, rodar `npm ci` e depois `npm run typeche
 
 ## Registro por dia
 
+- 2026-12-08: usuário escolheu reaproveitar o `televet`; reativação recusada pelo limite de 2 projetos gratuitos ativos.
 - 2026-12-08: criação do `drvet-staging` recusada pelo limite do plano gratuito (T03 segue bloqueada).
 - 2026-12-08: retomada; T02 tentada de novo e continua bloqueada (ENOTFOUND); sem alterações de código, pois todas as tarefas seguintes exigem build e testes. Aguardando o usuário: ok para criar `drvet-staging` (T03) e uma conversa nova com a rede de pacotes liberada (T02).
 - 2026-12-07: T01 concluída; T02 e T03 bloqueadas; T20 sinalizada como bloqueada. T15 desbloqueada após resposta do usuário (todos os tipos).
