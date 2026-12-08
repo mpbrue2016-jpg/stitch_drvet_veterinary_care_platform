@@ -5,7 +5,9 @@ import type {
   ExamModality,
   ExamOrderStatus,
   NotificationKind,
+  OrganizationKind,
   OrganizationRole,
+  OrganizationStatus,
   ProfessionalStatus,
 } from './database';
 
@@ -16,7 +18,9 @@ export type {
   ExamModality,
   ExamOrderStatus,
   NotificationKind,
+  OrganizationKind,
   OrganizationRole,
+  OrganizationStatus,
   ProfessionalStatus,
 };
 
@@ -63,6 +67,10 @@ export interface Organization {
   id: string;
   name: string;
   role: OrganizationRole;
+  slug?: string;
+  kind?: OrganizationKind;
+  status?: OrganizationStatus;
+  branding?: Record<string, unknown>;
   created_at?: string;
 }
 

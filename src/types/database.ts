@@ -20,6 +20,8 @@ export type OrganizationRole =
   | 'veterinarian'
   | 'staff'
   | 'billing';
+export type OrganizationKind = 'pet_shop' | 'clinic' | 'partner';
+export type OrganizationStatus = 'active' | 'suspended';
 export type ProfessionalStatus = 'pending' | 'approved' | 'suspended';
 export type AppointmentKind = 'teleconsultation' | 'in_person';
 export type AppointmentStatus =
@@ -84,6 +86,10 @@ export interface Database {
         {
           id: string;
           name: string;
+          slug: string;
+          kind: OrganizationKind;
+          status: OrganizationStatus;
+          branding: Json;
           created_by: string;
           created_at: string;
           updated_at: string;
@@ -92,6 +98,10 @@ export interface Database {
           name: string;
           created_by: string;
           id?: string;
+          slug?: string;
+          kind?: OrganizationKind;
+          status?: OrganizationStatus;
+          branding?: Json;
           created_at?: string;
           updated_at?: string;
         }

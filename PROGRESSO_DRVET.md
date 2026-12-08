@@ -2,10 +2,10 @@
 
 Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo que depende do usuário.
 
-- Última atualização: 2026-12-08 08:10 (America/Sao_Paulo)
+- Última atualização: 2026-12-08 08:50 (America/Sao_Paulo)
 - Branch de trabalho: `finalizacao-drvet`
 - Fase atual: FASE 0 - Base
-- Tarefa atual: T02 (bloqueada), T03 (bloqueada)
+- Tarefa atual: T04 (escrita, aguardando validação final); T02 e T03 bloqueadas
 
 ## Tarefas
 
@@ -15,7 +15,7 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 - [!] T03 Banco de staging, migrations e seed
 
 ### FASE 1 - Multi-tenant e isolamento
-- [ ] T04 Formalizar o tenant sobre `organizations` (slug, tipo, status, branding)
+- [~] T04 Formalizar o tenant sobre `organizations` (slug, tipo, status, branding) — migration e testes SQL validados em Postgres 16 local; falta rodar `typecheck`, `lint`, `test` e `build` (T02) e aplicar no staging (T03)
 - [ ] T05 Suíte de testes de isolamento no banco com duas organizações
 - [ ] T06 Revisão das policies RLS e advisor de segurança
 
@@ -55,6 +55,13 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 - Lidos: `README.md`, `HANDOFF_AI_STUDIO.md`, `AUDIT_ACAO_DRVET.md`, `supabase/README_MIGRATIONS.md` e as 17 migrations
 - Testes: não se aplica (somente documentos)
 
+### T04 [~] (2026-12-08)
+- Arquivos: `supabase/migrations/20261208000100_tenant_foundation.sql`, `supabase/tests/t04_tenant_foundation.sql`, `src/types/database.ts`, `src/types/entities.ts`, `supabase/README_MIGRATIONS.md`
+- Feito: colunas `slug` (único, gerado do nome sem acentos), `kind` (`pet_shop`, `clinic`, `partner`), `status` (`active`, `suspended`) e `branding` (jsonb objeto até 4096 bytes) em `organizations`; trigger de slug; função `update_organization_branding` (dono, admin da organização ou admin global); tipos TypeScript atualizados.
+- Validação feita: as 17 migrations antigas e a nova aplicam sem erro, em ordem, num Postgres 16 local descartável (com `auth` e `storage` simulados); a migration é idempotente (aplicada 2 vezes); 16 verificações SQL passaram, duas vezes seguidas; os dois arquivos de tipos compilam com `tsc --strict`.
+- Falta: `typecheck`, `lint`, `test` e `build` do projeto inteiro (T02) e aplicar no Supabase de staging (T03). Só depois marcar `[x]`.
+- Não coberto nesta tarefa (ficam para T05/T06/T18): `status = suspended` ainda não bloqueia acesso; a leitura pública do branding por slug será feita na T18; as telas ainda não mostram os campos novos.
+
 ## Decisões
 
 - 2026-12-07: T15 definida pelo usuário: o diretório inclui todos os tipos (clínicas, hospitais, pet shops, banho e tosa e especialistas).
@@ -79,10 +86,11 @@ Marcas: [x] concluída, [~] em andamento, [ ] pendente, [!] bloqueada por algo q
 
 ## Próximo passo exato
 
-Com a instalação de pacotes liberada, rodar `npm ci` e depois `npm run typecheck`, `npm run lint`, `npm test` e `npm run build` (T02); em seguida começar a T04 sem esperar o banco.
+Se o usuário liberar uma vaga no Supabase: reativar o `televet`, conferir se está vazio, aplicar as 18 migrations e rodar `supabase/tests/t04_tenant_foundation.sql` (T03). Se a rede de pacotes for liberada: `npm ci` e as quatro validações (T02). Sem nenhuma das duas, seguir com a T05 (testes de isolamento no banco), que também pode ser validada no Postgres local.
 
 ## Registro por dia
 
+- 2026-12-08: T04 escrita e validada no Postgres local (aguarda T02 e T03 para virar [x]). Descoberta útil: as 17 migrations antigas aplicam sem erro em ordem.
 - 2026-12-08: usuário escolheu reaproveitar o `televet`; reativação recusada pelo limite de 2 projetos gratuitos ativos.
 - 2026-12-08: criação do `drvet-staging` recusada pelo limite do plano gratuito (T03 segue bloqueada).
 - 2026-12-08: retomada; T02 tentada de novo e continua bloqueada (ENOTFOUND); sem alterações de código, pois todas as tarefas seguintes exigem build e testes. Aguardando o usuário: ok para criar `drvet-staging` (T03) e uma conversa nova com a rede de pacotes liberada (T02).
