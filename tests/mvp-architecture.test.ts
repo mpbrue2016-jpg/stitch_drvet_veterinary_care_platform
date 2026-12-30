@@ -1889,11 +1889,17 @@ test('isSupabaseConfigured and getSupabasePublicConfig fall back cleanly when on
   const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const prevPub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const prevAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const prevServerUrl = process.env.SUPABASE_URL;
+  const prevServerPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const prevServerAnon = process.env.SUPABASE_ANON_KEY;
 
   try {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co/';
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '';
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-value';
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.SUPABASE_ANON_KEY;
 
     assert.equal(isSupabaseConfigured(), true);
     assert.deepEqual(getSupabasePublicConfig(), {
@@ -1906,9 +1912,19 @@ test('isSupabaseConfigured and getSupabasePublicConfig fall back cleanly when on
     assert.equal(isSupabaseConfigured(), true);
     assert.equal(getSupabasePublicConfig().key, 'sb_publishable_test');
 
+    process.env.NEXT_PUBLIC_SUPABASE_URL = '';
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '   ';
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
     assert.equal(isSupabaseConfigured(), false);
+
+    // Server-side Vercel Supabase integration fallback (public URL + anon key only)
+    process.env.SUPABASE_URL = 'https://server-fallback.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'server-anon-key';
+    assert.equal(isSupabaseConfigured(), true);
+    assert.deepEqual(getSupabasePublicConfig(), {
+      url: 'https://server-fallback.supabase.co',
+      key: 'server-anon-key',
+    });
   } finally {
     if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
@@ -1916,6 +1932,12 @@ test('isSupabaseConfigured and getSupabasePublicConfig fall back cleanly when on
     else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevPub;
     if (prevAnon === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAnon;
+    if (prevServerUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevServerUrl;
+    if (prevServerPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = prevServerPub;
+    if (prevServerAnon === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = prevServerAnon;
   }
 });
 

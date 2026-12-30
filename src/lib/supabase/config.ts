@@ -2,14 +2,33 @@ export function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 }
 
+function getTrimmedSupabaseUrl(): string {
+  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
+  const serverUrl =
+    typeof window === 'undefined'
+      ? (process.env.SUPABASE_URL?.trim() ?? '')
+      : '';
+  return publicUrl || serverUrl;
+}
+
 function getTrimmedSupabaseKey(): string {
-  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+  const publishable =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
-  return publishable || anon;
+  if (publishable || anon) return publishable || anon;
+
+  if (typeof window === 'undefined') {
+    const serverPublishable =
+      process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+    const serverAnon = process.env.SUPABASE_ANON_KEY?.trim() ?? '';
+    return serverPublishable || serverAnon;
+  }
+
+  return '';
 }
 
 export function getSupabasePublicConfig() {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
+  const rawUrl = getTrimmedSupabaseUrl();
   const key = getTrimmedSupabaseKey();
 
   if (!rawUrl || !key) {
@@ -31,10 +50,19 @@ export function getSupabasePublicConfig() {
   return { url, key };
 }
 
+export function getSupabasePublicConfigSafe(): {
+  url: string;
+  key: string;
+} | null {
+  try {
+    return getSupabasePublicConfig();
+  } catch {
+    return null;
+  }
+}
+
 export function isSupabaseConfigured() {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
-  const key = getTrimmedSupabaseKey();
-  return Boolean(rawUrl && key);
+  return getSupabasePublicConfigSafe() !== null;
 }
 
 export function getAppBaseUrl(fallbackOrigin = 'http://localhost:3000'): string {
@@ -50,4 +78,3 @@ export function getAppBaseUrl(fallbackOrigin = 'http://localhost:3000'): string 
   }
   return fallbackOrigin;
 }
-
