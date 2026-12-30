@@ -206,6 +206,16 @@ export function ProfileSettings() {
     void loadProfileData();
   }, [loadProfileData]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('application') === 'submitted') {
+      setNotice(
+        'Solicitação de credenciamento registrada com sucesso! O Administrador Master analisará seus dados em breve.',
+      );
+    }
+  }, []);
+
   async function handleAvatarUpload(
     event: ChangeEvent<HTMLInputElement>,
     target: 'vet' | 'req',

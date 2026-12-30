@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { isEmailConfirmedUser, sanitizeNextPath } from '@/lib/auth/guards';
+import { recordRoleApplicationSubmittedOutbox } from '@/lib/notifications/outbox';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { strictRoleApplicationSchema } from '@/lib/validations';
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   'signup',
@@ -67,6 +69,48 @@ export async function GET(request: NextRequest) {
       loginUrl.searchParams.set('email', userData.user.email);
     }
     return NextResponse.redirect(loginUrl);
+  }
+
+  const userMeta = (userData.user.user_metadata ?? {}) as Record<string, unknown>;
+  const pendingAppRaw = userMeta.pending_role_application;
+  if (pendingAppRaw && typeof pendingAppRaw === 'object') {
+    const parsedPending = strictRoleApplicationSchema.safeParse(pendingAppRaw);
+    if (parsedPending.success) {
+      const input = parsedPending.data;
+      const { error: appError } = await supabase.rpc('submit_role_application', {
+        target_requested_role: input.requested_role,
+        target_organization_name: input.organization_name,
+        target_document_id: input.document_id,
+        target_registration_region: input.registration_region || null,
+        target_specialty: input.specialty?.trim() || null,
+        target_city: input.city?.trim() || null,
+        target_state: input.state || null,
+        target_avatar_path: input.avatar_path || null,
+      });
+
+      if (!appError || appError.code === '23505') {
+        await recordRoleApplicationSubmittedOutbox({
+          recipientUserId: userData.user.id,
+        }).catch(() => null);
+        await supabase.auth
+          .updateUser({
+            data: { pending_role_application: null },
+          })
+          .catch(() => null);
+        return NextResponse.redirect(
+          new URL('/perfil?application=submitted', request.url),
+        );
+      }
+    }
+  }
+
+  const pendingPhone =
+    typeof userMeta.phone === 'string' ? userMeta.phone.trim().slice(0, 32) : '';
+  if (pendingPhone) {
+    await supabase
+      .from('profiles')
+      .update({ phone: pendingPhone })
+      .eq('id', userData.user.id);
   }
 
   return NextResponse.redirect(new URL(nextPath, request.url));

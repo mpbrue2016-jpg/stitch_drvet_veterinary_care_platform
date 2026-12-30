@@ -81,6 +81,7 @@ export async function cadastrarUsuario(input: {
   password: string;
   displayName: string;
   emailRedirectTo?: string;
+  metadata?: Record<string, unknown>;
 }) {
   try {
     const supabase = getSupabaseClient();
@@ -88,7 +89,10 @@ export async function cadastrarUsuario(input: {
       email: input.email,
       password: input.password,
       options: {
-        data: { display_name: input.displayName },
+        data: {
+          display_name: input.displayName,
+          ...(input.metadata ?? {}),
+        },
         emailRedirectTo: input.emailRedirectTo,
       },
     });
