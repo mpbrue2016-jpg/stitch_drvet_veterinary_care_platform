@@ -8,7 +8,7 @@ export type ServerAuthResult =
   | { ok: false; response: NextResponse };
 
 export async function requireConfirmedApiUser(
-  supabase: ReturnType<typeof createSupabaseServerClient>,
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
 ): Promise<ServerAuthResult> {
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) {

@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { AppointmentsList } from '@/components/appointments-list';
 
-export default function Agendamento({
+export default async function Agendamento({
   searchParams,
 }: {
-  searchParams?: { denied?: string };
+  searchParams?: Promise<{ denied?: string }>;
 }) {
-  const denied = searchParams?.denied;
+  const resolved = searchParams ? await searchParams : undefined;
+  const denied = resolved?.denied;
 
   return (
     <div className="mx-auto grid max-w-7xl gap-5">

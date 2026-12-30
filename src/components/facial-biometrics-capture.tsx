@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -404,14 +405,14 @@ export function FacialBiometricsCapture({
             facial (sem guardar fotos/vídeos da câmera) apenas para verificação
             opcional desta conta. Posso revogar e eliminar definitivamente o
             descritor a qualquer momento em <em>Meu Perfil</em>, conforme a{' '}
-            <a
+            <Link
               className="font-semibold text-[#087a68] underline"
               href="/privacidade"
               rel="noreferrer"
               target="_blank"
             >
               Política de Privacidade (LGPD)
-            </a>
+            </Link>
             .
           </span>
         </label>

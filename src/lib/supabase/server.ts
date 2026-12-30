@@ -4,9 +4,9 @@ import { cookies } from 'next/headers';
 import { getSupabasePublicConfig } from './config';
 import type { Database } from '@/types/database';
 
-export function createSupabaseServerClient() {
+export async function createSupabaseServerClient() {
   const { url, key } = getSupabasePublicConfig();
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   return createServerClient<Database, 'public'>(url, key, {
     cookies: {

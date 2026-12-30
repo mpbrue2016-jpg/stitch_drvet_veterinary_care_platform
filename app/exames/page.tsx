@@ -1,13 +1,14 @@
 import { ExamOrders } from '@/components/exam-orders';
 
-export default function ExamOrdersPage({
+export default async function ExamOrdersPage({
   searchParams,
 }: {
-  searchParams: { appointmentId?: string };
+  searchParams: Promise<{ appointmentId?: string }>;
 }) {
+  const resolved = await searchParams;
   return (
     <div className="mx-auto max-w-6xl">
-      <ExamOrders appointmentId={searchParams.appointmentId ?? ''} />
+      <ExamOrders appointmentId={resolved.appointmentId ?? ''} />
     </div>
   );
 }

@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     '/agendamento',
   );
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);

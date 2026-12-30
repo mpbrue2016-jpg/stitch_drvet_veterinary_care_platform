@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 export default function RootGlobalError({
   reset,
 }: {
@@ -28,12 +30,12 @@ export default function RootGlobalError({
             >
               Tentar novamente
             </button>
-            <a
+            <Link
               className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-[#153b50] hover:bg-[#ebf5ff]"
               href="/"
             >
               Ir para a Home
-            </a>
+            </Link>
           </div>
         </main>
       </body>

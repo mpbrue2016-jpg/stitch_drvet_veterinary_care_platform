@@ -1,13 +1,14 @@
 import { ClinicalRecordForm } from '@/components/clinical-record-form';
 
-export default function ClinicalRecordPage({
+export default async function ClinicalRecordPage({
   params,
 }: {
-  params: { appointmentId: string };
+  params: Promise<{ appointmentId: string }>;
 }) {
+  const { appointmentId } = await params;
   return (
     <div className="mx-auto max-w-5xl">
-      <ClinicalRecordForm appointmentId={params.appointmentId} />
+      <ClinicalRecordForm appointmentId={appointmentId} />
     </div>
   );
 }

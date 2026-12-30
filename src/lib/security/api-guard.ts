@@ -77,7 +77,7 @@ export function checkRequestRateLimit(
 export type ProtectedApiContextResult =
   | {
       ok: true;
-      supabase: ReturnType<typeof createSupabaseServerClient>;
+      supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
       user: User;
       rateLimit: RateLimitResult;
       requestId: string;
@@ -110,7 +110,7 @@ export async function requireProtectedApiContext(
     return { ok: false, response: preAuthLimit.response };
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) {
     logAuditEvent({

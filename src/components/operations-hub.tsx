@@ -112,10 +112,10 @@ function buildCsv(entries: CommissionEntry[]) {
 }
 
 function buildOfx(entries: CommissionEntry[]) {
-  const nowStamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+  const nowStamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   const transactions = entries
     .map((e) => {
-      const dt = e.occurred_at.replace(/[-:T.Z]/g, '').slice(0, 8);
+      const dt = e.occurred_at.replace(/\D/g, '').slice(0, 8);
       const val = (e.net_amount_cents / 100).toFixed(2);
       return [
         '<STMTTRN>',
