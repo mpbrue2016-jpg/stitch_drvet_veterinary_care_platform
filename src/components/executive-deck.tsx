@@ -19,9 +19,9 @@ const slides: Slide[] = [
   {
     id: 1,
     tag: 'Visão Executiva • DrVets 2026',
-    title: 'Ecossistema Completo de Telemedicina Veterinária 24h',
+    title: 'Ecossistema Completo de Telemedicina Veterinária',
     subtitle:
-      'Conectando tutores, médicos-veterinários com CRMV verificado e Pet Shops/Farmácias em uma única plataforma Supabase + Next.js.',
+      'Conectando tutores, médicos-veterinários com CRMV conferido no credenciamento e Pet Shops/Farmácias em uma única plataforma Supabase + Next.js.',
     bullets: [
       'Pronto atendimento por vídeo criptografado e triagem guiada em segundos.',
       'Prontuário SOAP estruturado, carteira digital de vacinas e pedidos de exames.',
@@ -66,7 +66,7 @@ const slides: Slide[] = [
       'Prontuário SOAP imutável após finalização e rascunhos de receita (/prontuarios e /receitas).',
     ],
     metrics: [
-      { label: 'Auditoria profissional', value: 'CRMV Regional' },
+      { label: 'Credenciamento', value: 'Conferência CRMV' },
       { label: 'Sinais vitais', value: 'Peso, T°, FC, FR, TPC' },
       { label: 'Repasses financeiros', value: 'D+1 & Antecipação' },
     ],

@@ -4,20 +4,20 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'DrVets — Telemedicina Veterinária 24h | Seu pet sempre por perto',
+    default: 'DrVets — Telemedicina Veterinária | Seu pet sempre por perto',
     template: '%s | DrVets',
   },
   description:
-    'Plataforma de telemedicina veterinária 24h, prontuário clínico, prescrição ICP-Brasil e ecossistema pet DrVets.',
+    'Plataforma de telemedicina veterinária com prontuário clínico SOAP, receitas verificáveis por QR Code e ecossistema pet DrVets.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/pwa-192x192.png',
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'DrVets — Telemedicina Veterinária 24h | Seu pet sempre por perto',
+    title: 'DrVets — Telemedicina Veterinária | Seu pet sempre por perto',
     description:
-      'Converse por vídeo com médicos-veterinários com CRMV verificado no conforto de casa.',
+      'Converse por vídeo com médicos-veterinários credenciados no conforto de casa.',
     type: 'website',
     locale: 'pt_BR',
   },

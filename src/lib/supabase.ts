@@ -2,33 +2,56 @@ import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 
-import { normalizeSupabaseUrl } from './supabase/config';
+import {
+  getSupabasePublicConfigSafe,
+  isSupabaseConfigured,
+  normalizeSupabaseUrl,
+} from './supabase/config';
 
-const supabaseUrl = normalizeSupabaseUrl(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
-);
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-  '';
-
-export const isSupabaseEnvConfigured = Boolean(supabaseUrl && supabaseAnonKey);
-
+let runtimePublicConfig: { url: string; key: string } | null = null;
 let browserClient: SupabaseClient<Database, 'public'> | null = null;
+
+/**
+ * Permite injetar a URL e chave pública (anon/publishable) resolvidas no servidor em runtime.
+ * Nunca passe service_role aqui.
+ */
+export function configureBrowserSupabase(config: {
+  url: string;
+  key: string;
+} | null): void {
+  if (!config?.url?.trim() || !config?.key?.trim()) return;
+  const normalizedUrl = normalizeSupabaseUrl(config.url);
+  const cleanKey = config.key.trim();
+  if (
+    runtimePublicConfig?.url === normalizedUrl &&
+    runtimePublicConfig?.key === cleanKey
+  ) {
+    return;
+  }
+  runtimePublicConfig = { url: normalizedUrl, key: cleanKey };
+  browserClient = null;
+}
+
+export function hasBrowserSupabaseConfig(): boolean {
+  return Boolean(runtimePublicConfig || isSupabaseConfigured());
+}
+
+export const isSupabaseEnvConfigured = isSupabaseConfigured();
 
 /**
  * Cliente Supabase singleton para uso exclusivo na camada `src/services/*`.
  */
 export function getSupabaseClient(): SupabaseClient<Database, 'public'> {
-  if (!isSupabaseEnvConfigured) {
+  const resolved = runtimePublicConfig ?? getSupabasePublicConfigSafe();
+  if (!resolved) {
     throw new Error(
-      'Configuração do Supabase ausente. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY no arquivo .env.local.',
+      'Serviço de autenticação e dados temporariamente indisponível.',
     );
   }
   if (!browserClient) {
     browserClient = createBrowserClient<Database, 'public'>(
-      supabaseUrl,
-      supabaseAnonKey,
+      resolved.url,
+      resolved.key,
     ) as unknown as SupabaseClient<Database, 'public'>;
   }
   return browserClient;

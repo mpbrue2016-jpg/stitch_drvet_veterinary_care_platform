@@ -362,7 +362,7 @@ export function VetDashboard() {
               className="text-xs font-bold text-brand-green hover:underline"
               href="/receitas"
             >
-              Rascunhos ICP-Brasil →
+              Receitas Digitais →
             </Link>
           </div>
         </div>
@@ -375,11 +375,10 @@ export function VetDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-extrabold text-amber-950">
-                  Biometria facial não identificada no banco de dados
+                  Biometria facial opcional não cadastrada
                 </p>
                 <p className="mt-1 text-xs text-amber-900">
-                  Faça a confecção da sua biometria facial pela câmera agora para proteger
-                  os próximos logins e registros clínicos.
+                  Caso deseje ativar a verificação facial opcional na sua conta, leia o termo LGPD e conclua o cadastro pela câmera. Você pode revogar e excluir o descritor quando quiser em Meu Perfil.
                 </p>
               </div>
               {!showBiometricEnroll && (

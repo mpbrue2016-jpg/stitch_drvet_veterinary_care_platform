@@ -5,6 +5,7 @@
 --   - camila.vet@drvet.local    (role: veterinarian - aprovada na clínica)
 --   - rafael.vet@drvet.local    (role: veterinarian - pendente de aprovação)
 --   - mariana.tutor@drvet.local (role: tutor)
+--   - parceiro@drvet.local      (role: partner - proprietário de pet shop/farmácia parceira)
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -14,8 +15,10 @@ declare
   camila_id uuid := '10000000-0000-4000-8000-000000000002';
   rafael_id uuid := '10000000-0000-4000-8000-000000000003';
   mariana_id uuid := '10000000-0000-4000-8000-000000000004';
+  parceiro_id uuid := '10000000-0000-4000-8000-000000000005';
 
   org_id uuid := '20000000-0000-4000-8000-000000000001';
+  partner_org_id uuid := '20000000-0000-4000-8000-000000000002';
 
   pet_pipoca_id uuid := '30000000-0000-4000-8000-000000000001';
   pet_thor_id uuid := '30000000-0000-4000-8000-000000000002';
@@ -125,6 +128,23 @@ begin
       '',
       '',
       ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000',
+      parceiro_id,
+      'authenticated',
+      'authenticated',
+      'parceiro@drvet.local',
+      pw_hash,
+      now(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      '{"display_name":"Pet Shop Parceiro Vila Mariana"}'::jsonb,
+      now(),
+      now(),
+      '',
+      '',
+      '',
+      ''
     )
   on conflict (id) do nothing;
 
@@ -142,7 +162,8 @@ begin
     (admin_id, admin_id, jsonb_build_object('sub', admin_id::text, 'email', 'admin@drvet.local'), 'email', admin_id::text, now(), now(), now()),
     (camila_id, camila_id, jsonb_build_object('sub', camila_id::text, 'email', 'camila.vet@drvet.local'), 'email', camila_id::text, now(), now(), now()),
     (rafael_id, rafael_id, jsonb_build_object('sub', rafael_id::text, 'email', 'rafael.vet@drvet.local'), 'email', rafael_id::text, now(), now(), now()),
-    (mariana_id, mariana_id, jsonb_build_object('sub', mariana_id::text, 'email', 'mariana.tutor@drvet.local'), 'email', mariana_id::text, now(), now(), now())
+    (mariana_id, mariana_id, jsonb_build_object('sub', mariana_id::text, 'email', 'mariana.tutor@drvet.local'), 'email', mariana_id::text, now(), now(), now()),
+    (parceiro_id, parceiro_id, jsonb_build_object('sub', parceiro_id::text, 'email', 'parceiro@drvet.local'), 'email', parceiro_id::text, now(), now(), now())
   on conflict do nothing;
 
   insert into public.profiles (id, display_name, email, role)
@@ -150,7 +171,8 @@ begin
     (admin_id, 'Admin DrVet', 'admin@drvet.local', 'admin'),
     (camila_id, 'Dra. Camila Nogueira', 'camila.vet@drvet.local', 'veterinarian'),
     (rafael_id, 'Dr. Rafael Tavares', 'rafael.vet@drvet.local', 'veterinarian'),
-    (mariana_id, 'Mariana Costa', 'mariana.tutor@drvet.local', 'tutor')
+    (mariana_id, 'Mariana Costa', 'mariana.tutor@drvet.local', 'tutor'),
+    (parceiro_id, 'Pet Shop Parceiro Vila Mariana', 'parceiro@drvet.local', 'partner')
   on conflict (id) do update
   set role = excluded.role,
       display_name = excluded.display_name,
@@ -158,14 +180,17 @@ begin
 
   -- 2. Organização e equipe veterinária
   insert into public.organizations (id, name, created_by)
-  values (org_id, 'Clínica Pet Care Vila Mariana', admin_id)
+  values
+    (org_id, 'Clínica Pet Care Vila Mariana', admin_id),
+    (partner_org_id, 'Pet Care Parceiro Vila Mariana', parceiro_id)
   on conflict (id) do nothing;
 
   insert into public.organization_memberships (organization_id, user_id, role)
   values
     (org_id, admin_id, 'owner'),
     (org_id, camila_id, 'veterinarian'),
-    (org_id, rafael_id, 'veterinarian')
+    (org_id, rafael_id, 'veterinarian'),
+    (partner_org_id, parceiro_id, 'owner')
   on conflict (organization_id, user_id) do nothing;
 
   insert into public.veterinarian_profiles (
@@ -520,7 +545,7 @@ begin
     ),
     (
       'a0000000-0000-4000-8000-000000000002',
-      org_id,
+      partner_org_id,
       'pet_shop',
       'Pet Care Vila Mariana — Pro Shop',
       'São Paulo',
@@ -536,7 +561,7 @@ begin
   )
   values (
     'a1000000-0000-4000-8000-000000000001',
-    org_id,
+    partner_org_id,
     'Campanha Preventiva de Inverno — Check-up + Vacinas',
     'booking_sidebar',
     150000,

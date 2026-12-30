@@ -86,6 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     isPublicHome ||
     pathname === '/cadastro' ||
     pathname === '/apresentacao' ||
+    pathname === '/privacidade' ||
+    pathname === '/termos' ||
     pathname.startsWith('/receitas/verificar');
   const isAuthPage = pathname === '/login' || pathname === '/senha/nova';
 
@@ -243,12 +245,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="font-bold text-[#006b57]">
               {isSupabaseConfigured()
                 ? `Acesso: ${roleBadgeLabel ?? 'Tutor'}`
-                : 'Ambiente de demonstração'}
+                : 'Configuração pendente'}
             </span>
             <p className="mt-1">
               {isSupabaseConfigured()
                 ? 'Menus e permissões ajustados automaticamente conforme o seu perfil.'
-                : 'Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY em .env.local.'}
+                : 'Serviço temporariamente indisponível neste ambiente.'}
             </p>
           </div>
         </aside>

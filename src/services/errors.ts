@@ -27,7 +27,7 @@ export function toFriendlyError(error: unknown, fallback: string): Error {
       lowerMsg.includes('networkerror')
     ) {
       return new Error(
-        'Falha de conexão com o servidor do Supabase. Verifique NEXT_PUBLIC_SUPABASE_URL e sua conexão de rede.',
+        'Não foi possível conectar ao servidor. Verifique sua conexão de rede e tente novamente.',
       );
     }
     return error;
@@ -45,12 +45,12 @@ export function toFriendlyError(error: unknown, fallback: string): Error {
   }
   if (code === 'PGRST202' || code === '42883' || lower.includes('could not find the function')) {
     return new Error(
-      'Função SQL (RPC) ausente no Supabase. Verifique se todas as 13 migrations SQL foram aplicadas no banco.',
+      'Serviço de dados em atualização. Verifique se todas as migrations SQL foram aplicadas no banco.',
     );
   }
   if (lower.includes('invalid api key') || lower.includes('no api key found') || lower.includes('secret api key required')) {
     return new Error(
-      'Chave de API do Supabase inválida ou ausente. Confira NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY no .env.local.',
+      'Falha de autenticação com o serviço de dados. Tente novamente em instantes.',
     );
   }
   if (lower.includes('failed to fetch') || lower.includes('fetch failed') || lower.includes('networkerror')) {

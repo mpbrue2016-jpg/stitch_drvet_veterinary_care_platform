@@ -49,6 +49,7 @@ import {
   checkPaymentGatewayReadiness,
   computePayloadSha256,
   isWithinReplayWindow,
+  parseMercadoPagoWebhookPayload,
   verifyMercadoPagoSignature,
   verifySharedWebhookSecret,
 } from '../src/lib/payments/architecture';
@@ -62,6 +63,10 @@ import {
   isPrivateIpAddress,
   validateSafeExternalUrl,
 } from '../src/lib/security/ssrf';
+import {
+  getSupabasePublicConfig,
+  isSupabaseConfigured,
+} from '../src/lib/supabase/config';
 import {
   canActorSignConsent,
   evaluateRecordingReadiness,
@@ -1039,14 +1044,25 @@ test('avatarPathSchema and facial biometrics Zod schemas enforce strict storage 
       descriptor_vector: validVector,
       liveness_score: 0.85,
       device_label: 'Chrome Webcam',
+      consent_accepted: true,
     }).success,
     true,
+  );
+  assert.equal(
+    enrollFacialBiometricsSchema.safeParse({
+      template_hash: validHash,
+      descriptor_vector: validVector,
+      liveness_score: 0.85,
+      device_label: 'Chrome Webcam',
+    }).success,
+    false,
   );
   assert.equal(
     enrollFacialBiometricsSchema.safeParse({
       template_hash: 'bad-hash',
       descriptor_vector: validVector,
       liveness_score: 0.85,
+      consent_accepted: true,
     }).success,
     false,
   );
@@ -1055,6 +1071,7 @@ test('avatarPathSchema and facial biometrics Zod schemas enforce strict storage 
       template_hash: validHash,
       descriptor_vector: validVector,
       liveness_score: 0.2,
+      consent_accepted: true,
     }).success,
     false,
   );
@@ -1822,6 +1839,106 @@ test('Twilio WhatsApp helpers normalize phone numbers, resolve channel predicate
   assert.equal(queuedResult.queued, true);
   assert.equal(queuedResult.provider, 'outbox_queue');
   assert.equal(queuedResult.normalizedTo, 'whatsapp:+5511999998888');
+});
+
+test('parseMercadoPagoWebhookPayload parses official MP payment notifications and rejects non-payment payloads', () => {
+  const parsedBody = parseMercadoPagoWebhookPayload({
+    id: 987654321,
+    live_mode: false,
+    type: 'payment',
+    action: 'payment.updated',
+    data: { id: '1324567890' },
+  });
+  assert.ok(parsedBody);
+  assert.equal(parsedBody.paymentId, '1324567890');
+  assert.equal(parsedBody.eventType, 'payment.updated');
+  assert.equal(parsedBody.eventId, 'mp:987654321:1324567890');
+
+  const parsedQuery = parseMercadoPagoWebhookPayload(null, {
+    type: 'payment',
+    dataId: '55443322',
+  });
+  assert.ok(parsedQuery);
+  assert.equal(parsedQuery.paymentId, '55443322');
+
+  assert.equal(
+    parseMercadoPagoWebhookPayload({
+      type: 'merchant_order',
+      data: { id: '123' },
+    }),
+    null,
+  );
+  assert.equal(
+    parseMercadoPagoWebhookPayload({
+      orderId: '11111111-1111-4111-8111-111111111111',
+    }),
+    null,
+  );
+
+  const mpReadinessWithAlias = checkPaymentGatewayReadiness({
+    MERCADO_PAGO_ACCESS_TOKEN: 'TEST-token',
+    MERCADO_PAGO_WEBHOOK_SECRET: 'mp-secret',
+    SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+  });
+  const mpEntry = mpReadinessWithAlias.find((g) => g.provider === 'mercado_pago');
+  assert.equal(mpEntry?.configured, true);
+  assert.equal(mpEntry?.webhookVerificationReady, true);
+});
+
+test('isSupabaseConfigured and getSupabasePublicConfig fall back cleanly when one key is an empty string', () => {
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevPub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const prevAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const prevServerUrl = process.env.SUPABASE_URL;
+  const prevServerPub = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const prevServerAnon = process.env.SUPABASE_ANON_KEY;
+
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co/';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-value';
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.SUPABASE_ANON_KEY;
+
+    assert.equal(isSupabaseConfigured(), true);
+    assert.deepEqual(getSupabasePublicConfig(), {
+      url: 'https://example.supabase.co',
+      key: 'anon-key-value',
+    });
+
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
+    assert.equal(isSupabaseConfigured(), true);
+    assert.equal(getSupabasePublicConfig().key, 'sb_publishable_test');
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = '';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '   ';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
+    assert.equal(isSupabaseConfigured(), false);
+
+    // Server-side Vercel Supabase integration fallback (public URL + anon key only)
+    process.env.SUPABASE_URL = 'https://server-fallback.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'server-anon-key';
+    assert.equal(isSupabaseConfigured(), true);
+    assert.deepEqual(getSupabasePublicConfig(), {
+      url: 'https://server-fallback.supabase.co',
+      key: 'server-anon-key',
+    });
+  } finally {
+    if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+    if (prevPub === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevPub;
+    if (prevAnon === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAnon;
+    if (prevServerUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevServerUrl;
+    if (prevServerPub === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = prevServerPub;
+    if (prevServerAnon === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = prevServerAnon;
+  }
 });
 
 

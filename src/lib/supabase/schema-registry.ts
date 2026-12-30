@@ -55,7 +55,7 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     order: 6,
     filename: '20261112217000_prescription_drafts.sql',
     title: 'Rascunhos Estruturados de Receita',
-    stitchScope: 'Receita Digital ICP-Brasil (/receitas)',
+    stitchScope: 'Receita Digital com QR Code (/receitas)',
     tables: ['prescription_drafts'],
   },
   {
@@ -152,6 +152,21 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     title: 'Agenda Individual do Veterinário & Comunicados Individuais',
     stitchScope: 'Agenda Semanal Individual (/agenda), Fila Clínica (/painel/veterinario) & Comunicados (/notificacoes)',
     tables: ['notifications', 'professional_availability', 'appointments'],
+  },
+  {
+    order: 18,
+    filename: '20261127000100_production_hardening_storage_biometrics_lgpd.sql',
+    title: 'Hardening de Storage (UPDATE/upsert) & Proteção LGPD da Biometria Facial',
+    stitchScope: 'Storage privado (exam-reports, clinical-attachments, pet-avatars) & Biometria LGPD',
+    tables: ['facial_biometrics', 'facial_biometric_verifications'],
+    buckets: ['exam-reports', 'clinical-attachments', 'pet-avatars'],
+  },
+  {
+    order: 19,
+    filename: '20261128000100_advisor_security_and_rls_hardening.sql',
+    title: 'Hardening Database Advisor (RPCs anon, RLS initplan & índice duplicado)',
+    stitchScope: 'Segurança de RPCs, Push/Notificações & Performance de Agenda',
+    tables: ['push_subscriptions', 'notifications', 'appointments'],
   },
 ];
 

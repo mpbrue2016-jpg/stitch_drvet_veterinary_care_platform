@@ -34,7 +34,7 @@ const publicNavItems = [
   { href: '#consultorio-vet', label: 'Para Veterinários' },
   { href: '#parceiros', label: 'Pet Shops & Clínicas' },
   { href: '#drvets-ads', label: 'DrVet Ads', badge: 'B2B' },
-  { href: '#depoimentos', label: 'Avaliações' },
+  { href: '#diferenciais', label: 'Diferenciais' },
 ];
 
 export function PublicHeader() {
@@ -49,8 +49,8 @@ export function PublicHeader() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
-            <span className="font-bold tracking-wide text-[#25C5DC]">PLANTÃO 24H:</span>
-            <span>Médicos veterinários online para pronto atendimento por vídeo em até 10 minutos.</span>
+            <span className="font-bold tracking-wide text-[#25C5DC]">TELEMEDICINA VETERINÁRIA:</span>
+            <span>Atendimento por vídeo com médicos-veterinários credenciados e prontuário digital.</span>
           </div>
           <div className="flex items-center gap-6 text-xs text-slate-300">
             <div className="hidden items-center gap-1.5 transition hover:text-white md:flex">
@@ -121,7 +121,7 @@ export function PublicHeader() {
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
                 ✓
               </span>
-              <span>CRMV 100% Verificado</span>
+              <span>CRMV Conferido pela Equipe</span>
             </div>
 
             <Link
@@ -263,7 +263,7 @@ export function WorkspaceHeader({
               ? roleLabel
                 ? `Perfil: ${roleLabel}`
                 : 'Sessão autenticada'
-              : 'Modo demonstração (Mock)'}
+              : 'Conexão pendente'}
           </span>
           <span className="hidden text-sm font-medium text-brand-muted xl:block">
             Telemedicina clínica

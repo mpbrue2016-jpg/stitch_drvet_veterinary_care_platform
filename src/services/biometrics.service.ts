@@ -44,6 +44,8 @@ export async function cadastrarBiometriaFacial(input: {
   descriptor_vector: number[];
   liveness_score: number;
   device_label?: string | null;
+  consent_accepted: true;
+  consent_version?: string;
 }): Promise<{ biometric: FacialBiometricProfile }> {
   try {
     const response = await fetch('/api/biometrics/enroll', {

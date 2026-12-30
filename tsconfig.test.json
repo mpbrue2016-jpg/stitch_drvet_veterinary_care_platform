@@ -31,6 +31,7 @@
     "src/lib/security/file-signature.ts",
     "src/lib/security/rate-limit.ts",
     "src/lib/security/ssrf.ts",
+    "src/lib/supabase/config.ts",
     "src/lib/teleconsultation/consent.ts",
     "src/lib/validations.ts",
     "src/services/errors.ts",

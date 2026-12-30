@@ -6,6 +6,7 @@ import {
   requireProtectedApiContext,
 } from '@/lib/security/api-guard';
 import { supabaseErrorResponse } from '@/lib/supabase/api-error';
+import { getAppBaseUrl } from '@/lib/supabase/config';
 import { buildPixBrCode } from '@/lib/payments/pix';
 
 const checkoutSchema = z
@@ -98,6 +99,20 @@ export async function POST(request: NextRequest) {
   const mpToken = process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim();
   if (mpToken && baseOrder.net_amount_cents > 0 && !providerPaymentId) {
     try {
+      const appBaseUrl = getAppBaseUrl(request.nextUrl.origin);
+      const mpBody: Record<string, unknown> = {
+        transaction_amount: Number((baseOrder.net_amount_cents / 100).toFixed(2)),
+        description: baseOrder.description,
+        payment_method_id: 'pix',
+        external_reference: baseOrder.id,
+        payer: {
+          email: authUser.email || 'tutor@drvets.com.br',
+        },
+      };
+      if (appBaseUrl.startsWith('https://')) {
+        mpBody.notification_url = `${appBaseUrl}/api/payments/webhook`;
+      }
+
       const mpRes = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
         headers: {
@@ -105,15 +120,7 @@ export async function POST(request: NextRequest) {
           'Content-Type': 'application/json',
           'X-Idempotency-Key': baseOrder.id,
         },
-        body: JSON.stringify({
-          transaction_amount: Number((baseOrder.net_amount_cents / 100).toFixed(2)),
-          description: baseOrder.description,
-          payment_method_id: 'pix',
-          external_reference: baseOrder.id,
-          payer: {
-            email: authUser.email || 'tutor@drvets.com.br',
-          },
-        }),
+        body: JSON.stringify(mpBody),
         signal: AbortSignal.timeout(8000),
       });
 
