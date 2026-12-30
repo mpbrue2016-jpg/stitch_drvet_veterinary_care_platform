@@ -33,8 +33,23 @@ function mapAuthError(error: unknown, fallback: string): Error {
       'Sessão de redefinição ausente ou expirada. Solicite um novo link de recuperação.',
     );
   }
-  if (lower.includes('rate limit')) {
-    return new Error('Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.');
+  if (
+    lower.includes('over_email_send_rate_limit') ||
+    lower.includes('email rate limit')
+  ) {
+    return new Error(
+      'O limite temporário de envio de e-mails foi atingido. Verifique sua caixa de entrada e a pasta de Spam pelo link já enviado ou aguarde alguns minutos.',
+    );
+  }
+  if (lower.includes('only request this after')) {
+    return new Error(
+      'Por segurança, aguarde 60 segundos antes de solicitar um novo e-mail.',
+    );
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return new Error(
+      'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.',
+    );
   }
 
   return toFriendlyError(error, fallback);
