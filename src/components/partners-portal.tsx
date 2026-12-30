@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { QrCodeBox } from '@/components/qr-code-box';
 import {
   Badge,
   Button,
@@ -13,6 +14,7 @@ import {
   Skeleton,
   Tabs,
 } from '@/components/ui';
+import { buildPartnerQrAbsoluteUrl } from '@/lib/partner-qr';
 import {
   createAdCampaignSchema,
   createPartnerListingSchema,
@@ -83,6 +85,7 @@ export function PartnersPortal() {
     });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [expandedQrId, setExpandedQrId] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -377,24 +380,76 @@ export function PartnersPortal() {
                   ) : (
                     <>
                       <div className="grid gap-4 md:grid-cols-2">
-                        {partners.map((partner) => (
-                          <Card
-                            description={`${partner.city} · ${partner.state}`}
-                            key={partner.id}
-                            title={partner.trade_name}
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <Badge variant="info">
-                                {partner.kind === 'pharmacy'
-                                  ? 'Farmácia parceira'
-                                  : 'Pet Shop'}
-                              </Badge>
-                              <span className="rounded-lg bg-[#ebf5ff] px-3 py-1.5 font-mono text-sm font-bold text-[#006b57]">
-                                {partner.coupon_code} · {partner.discount_percent}% OFF
-                              </span>
-                            </div>
-                          </Card>
-                        ))}
+                        {partners.map((partner) => {
+                          const isQrVisible = expandedQrId === partner.id;
+                          const qrUrl = buildPartnerQrAbsoluteUrl({
+                            couponCode: partner.coupon_code,
+                            tradeName: partner.trade_name,
+                          });
+                          return (
+                            <Card
+                              description={`${partner.city} · ${partner.state}`}
+                              key={partner.id}
+                              title={partner.trade_name}
+                            >
+                              <div className="grid gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <Badge variant="info">
+                                    {partner.kind === 'pharmacy'
+                                      ? 'Farmácia parceira'
+                                      : 'Pet Shop'}
+                                  </Badge>
+                                  <span className="rounded-lg bg-[#ebf5ff] px-3 py-1.5 font-mono text-sm font-bold text-[#006b57]">
+                                    {partner.coupon_code} · {partner.discount_percent}% OFF
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  <Button
+                                    className="min-h-9 px-3 text-xs"
+                                    onClick={() =>
+                                      setExpandedQrId(isQrVisible ? '' : partner.id)
+                                    }
+                                    type="button"
+                                    variant={isQrVisible ? 'primary' : 'outline'}
+                                  >
+                                    {isQrVisible
+                                      ? 'Ocultar QR Code'
+                                      : 'Ver QR Code próprio'}
+                                  </Button>
+                                  <Button
+                                    className="min-h-9 px-3 text-xs"
+                                    onClick={() => {
+                                      void navigator.clipboard
+                                        ?.writeText(qrUrl)
+                                        .then(() =>
+                                          setNotice(
+                                            `Link QR de ${partner.trade_name} copiado!`,
+                                          ),
+                                        )
+                                        .catch(() => null);
+                                    }}
+                                    type="button"
+                                    variant="secondary"
+                                  >
+                                    Copiar link de indicação
+                                  </Button>
+                                </div>
+                                {isQrVisible && (
+                                  <div className="flex justify-center border-t border-slate-100 pt-3">
+                                    <QrCodeBox
+                                      compact
+                                      downloadName={`qr-${partner.coupon_code.toLowerCase()}.png`}
+                                      size={152}
+                                      subtitle={`Indicação ${partner.trade_name} · ${partner.coupon_code}`}
+                                      title={`QR Próprio · ${partner.trade_name}`}
+                                      value={qrUrl}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            </Card>
+                          );
+                        })}
                       </div>
                       <PaginationControls
                         disabled={loading}

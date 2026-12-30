@@ -302,6 +302,8 @@ export interface AdminOverviewPet {
   owner_name: string;
   owner_email: string | null;
   owner_phone: string | null;
+  owner_referral_partner_name?: string | null;
+  owner_referral_coupon_code?: string | null;
   appointments: Array<{
     id: string;
     kind: 'teleconsultation' | 'in_person';
@@ -402,6 +404,10 @@ export interface AdminOverviewPayload {
     role: UserRole;
     pets_count: number;
     created_at: string;
+    referral_partner_id?: string | null;
+    referral_partner_name?: string | null;
+    referral_coupon_code?: string | null;
+    referral_source?: string | null;
   }>;
   veterinarians: Array<{
     user_id: string;
@@ -432,6 +438,14 @@ export interface AdminOverviewPayload {
     discount_percent: number;
     active: boolean;
     created_at: string;
+    referred_tutors_count?: number;
+    referred_tutors?: Array<{
+      tutor_id: string;
+      display_name: string;
+      email: string | null;
+      coupon_code: string;
+      created_at: string;
+    }>;
   }>;
   adCampaigns: Array<{
     id: string;

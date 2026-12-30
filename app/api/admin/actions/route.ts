@@ -464,7 +464,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supabase.rpc('admin_set_vet_pricing_tier', {
       target_organization: organizationId,
       target_user: userId,
-      target_is_gp: isGeneralPractitioner,
+      target_is_general: isGeneralPractitioner,
     });
 
     if (error || !data) {

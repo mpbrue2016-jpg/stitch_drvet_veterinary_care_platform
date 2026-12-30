@@ -113,5 +113,26 @@ export async function GET(request: NextRequest) {
       .eq('id', userData.user.id);
   }
 
+  let referralCoupon =
+    typeof userMeta.referral_coupon === 'string'
+      ? userMeta.referral_coupon.trim().toUpperCase().slice(0, 32)
+      : '';
+  if (!referralCoupon && nextPath.includes('cupom=')) {
+    try {
+      const parsedNext = new URL(nextPath, request.url);
+      referralCoupon = (parsedNext.searchParams.get('cupom') ?? '')
+        .trim()
+        .toUpperCase()
+        .slice(0, 32);
+    } catch {
+      referralCoupon = '';
+    }
+  }
+  if (referralCoupon) {
+    await supabase
+      .rpc('record_partner_attribution', { target_coupon: referralCoupon })
+      .then(() => null, () => null);
+  }
+
   return NextResponse.redirect(new URL(nextPath, request.url));
 }

@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
     commissionsRes,
     teleconsultationsRes,
     pricingRes,
+    attributionsRes,
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -184,6 +185,14 @@ export async function GET(request: NextRequest) {
       .select('id, general_practitioner_fee_cents, updated_at')
       .eq('id', 1)
       .maybeSingle(),
+    supabase
+      .from('partner_attributions')
+      .select(
+        'id, tutor_id, partner_listing_id, organization_id, coupon_code, discount_percent, source, active, created_at, updated_at',
+      )
+      .eq('active', true)
+      .order('updated_at', { ascending: false })
+      .limit(500),
   ]);
 
   const profiles = profilesRes.data ?? [];
@@ -202,6 +211,7 @@ export async function GET(request: NextRequest) {
   const paymentOrders = paymentsRes.data ?? [];
   const commissions = commissionsRes.data ?? [];
   const teleconsultations = teleconsultationsRes.data ?? [];
+  const attributions = attributionsRes.data ?? [];
   const pricingSettings = {
     general_practitioner_fee_cents:
       pricingRes.data?.general_practitioner_fee_cents ?? 14900,
@@ -212,6 +222,38 @@ export async function GET(request: NextRequest) {
   const orgById = new Map(organizations.map((o) => [o.id, o]));
   const planById = new Map(plans.map((pl) => [pl.id, pl]));
   const partnerById = new Map(partnerRows.map((partner) => [partner.id, partner]));
+  const attributionByTutorId = new Map<
+    string,
+    (typeof attributions)[number]
+  >();
+  const referralsByPartnerId = new Map<
+    string,
+    Array<{
+      tutor_id: string;
+      display_name: string;
+      email: string | null;
+      coupon_code: string;
+      created_at: string;
+    }>
+  >();
+  for (const attr of attributions) {
+    if (!attributionByTutorId.has(attr.tutor_id)) {
+      attributionByTutorId.set(attr.tutor_id, attr);
+    }
+    if (attr.partner_listing_id) {
+      const tutorProfile = profileById.get(attr.tutor_id);
+      const list = referralsByPartnerId.get(attr.partner_listing_id) ?? [];
+      list.push({
+        tutor_id: attr.tutor_id,
+        display_name:
+          tutorProfile?.display_name || tutorProfile?.email || 'Tutor',
+        email: tutorProfile?.email ?? null,
+        coupon_code: attr.coupon_code,
+        created_at: attr.created_at,
+      });
+      referralsByPartnerId.set(attr.partner_listing_id, list);
+    }
+  }
 
   const appointmentsCountByVet = new Map<string, number>();
   for (const apt of appointments) {
@@ -241,15 +283,29 @@ export async function GET(request: NextRequest) {
 
   const tutors = profiles
     .filter((p) => p.role === 'tutor' || (petsCountByOwner.get(p.id) ?? 0) > 0)
-    .map((tutor) => ({
-      id: tutor.id,
-      display_name: tutor.display_name || tutor.email || 'Tutor',
-      email: tutor.email ?? null,
-      phone: tutor.phone ?? null,
-      role: tutor.role,
-      pets_count: petsCountByOwner.get(tutor.id) ?? 0,
-      created_at: tutor.created_at,
-    }));
+    .map((tutor) => {
+      const attr = attributionByTutorId.get(tutor.id);
+      const linkedPartner = attr?.partner_listing_id
+        ? partnerById.get(attr.partner_listing_id)
+        : null;
+      return {
+        id: tutor.id,
+        display_name: tutor.display_name || tutor.email || 'Tutor',
+        email: tutor.email ?? null,
+        phone: tutor.phone ?? null,
+        role: tutor.role,
+        pets_count: petsCountByOwner.get(tutor.id) ?? 0,
+        created_at: tutor.created_at,
+        referral_partner_id: attr?.partner_listing_id ?? null,
+        referral_partner_name: linkedPartner
+          ? `${linkedPartner.trade_name} (${linkedPartner.city}/${linkedPartner.state})`
+          : attr
+            ? `Cupom ${attr.coupon_code}`
+            : null,
+        referral_coupon_code: attr?.coupon_code ?? null,
+        referral_source: attr?.source ?? null,
+      };
+    });
 
   const pets = petRows.map((pet) => {
     const owner = profileById.get(pet.owner_id);
@@ -284,11 +340,22 @@ export async function GET(request: NextRequest) {
         plan_name: planById.get(s.plan_id)?.name ?? 'Plano Clube DrVet',
       }));
 
+    const ownerAttr = attributionByTutorId.get(pet.owner_id);
+    const ownerPartner = ownerAttr?.partner_listing_id
+      ? partnerById.get(ownerAttr.partner_listing_id)
+      : null;
+
     return {
       ...pet,
       owner_name: owner?.display_name || owner?.email || 'Tutor',
       owner_email: owner?.email ?? null,
       owner_phone: owner?.phone ?? null,
+      owner_referral_partner_name: ownerPartner
+        ? `${ownerPartner.trade_name} (${ownerPartner.city}/${ownerPartner.state})`
+        : ownerAttr
+          ? `Cupom ${ownerAttr.coupon_code}`
+          : null,
+      owner_referral_coupon_code: ownerAttr?.coupon_code ?? null,
       appointments: petApts,
       clinical_records: petClinical,
       vaccinations: petVaccines,
@@ -298,10 +365,15 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const partners = partnerRows.map((partner) => ({
-    ...partner,
-    organization_name: orgById.get(partner.organization_id)?.name ?? partner.trade_name,
-  }));
+  const partners = partnerRows.map((partner) => {
+    const referredTutors = referralsByPartnerId.get(partner.id) ?? [];
+    return {
+      ...partner,
+      organization_name: orgById.get(partner.organization_id)?.name ?? partner.trade_name,
+      referred_tutors_count: referredTutors.length,
+      referred_tutors: referredTutors,
+    };
+  });
 
   const adCampaigns = adRows.map((ad) => ({
     ...ad,

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { QrCodeBox } from '@/components/qr-code-box';
 import {
   Badge,
   Button,
@@ -10,6 +11,7 @@ import {
   Input,
   Select,
 } from '@/components/ui';
+import { buildPartnerQrAbsoluteUrl, buildPartnerQrPath } from '@/lib/partner-qr';
 import type {
   AdminOverviewPayload,
   AdminOverviewPet,
@@ -212,6 +214,8 @@ export function AdminPetsTutorsTab({
         pet.breed ?? '',
         pet.owner_name,
         pet.owner_email ?? '',
+        pet.owner_referral_partner_name ?? '',
+        pet.owner_referral_coupon_code ?? '',
         pet.notes ?? '',
       ]
         .join(' ')
@@ -223,7 +227,13 @@ export function AdminPetsTutorsTab({
   const filteredTutors = useMemo(() => {
     if (!normalizedQuery) return overview.tutors;
     return overview.tutors.filter((tutor) =>
-      [tutor.display_name, tutor.email ?? '', tutor.phone ?? '']
+      [
+        tutor.display_name,
+        tutor.email ?? '',
+        tutor.phone ?? '',
+        tutor.referral_partner_name ?? '',
+        tutor.referral_coupon_code ?? '',
+      ]
         .join(' ')
         .toLowerCase()
         .includes(normalizedQuery),
@@ -279,6 +289,18 @@ export function AdminPetsTutorsTab({
                         {pet.owner_phone ? ` · ${pet.owner_phone}` : ''} ·{' '}
                         <strong>Nascimento:</strong> {formatDateOnly(pet.birth_date)}
                       </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {pet.owner_referral_partner_name ? (
+                          <Badge variant="success">
+                            Veio de: {pet.owner_referral_partner_name}
+                            {pet.owner_referral_coupon_code
+                              ? ` (${pet.owner_referral_coupon_code})`
+                              : ''}
+                          </Badge>
+                        ) : (
+                          <Badge variant="neutral">Origem: Cadastro direto</Badge>
+                        )}
+                      </div>
                       {pet.notes && (
                         <p className="mt-1 text-xs text-slate-600">
                           <strong>Observações:</strong> {pet.notes}
@@ -601,7 +623,7 @@ export function AdminPetsTutorsTab({
 
       <Card
         title={`Diretório de Tutores (${filteredTutors.length})`}
-        description="Tutores cadastrados no site e quantidade de animais vinculados."
+        description="Tutores cadastrados no site, quantidade de animais e identificação de qual parceiro (QR Code) indicou cada tutor."
       >
         {filteredTutors.length === 0 ? (
           <EmptyState
@@ -612,7 +634,7 @@ export function AdminPetsTutorsTab({
           <ul className="grid gap-2.5 sm:grid-cols-2">
             {filteredTutors.map((tutor) => (
               <li
-                className="flex items-center justify-between gap-3 rounded-xl bg-[#f6faff] p-3.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6faff] p-3.5 text-xs"
                 key={tutor.id}
               >
                 <div className="min-w-0">
@@ -623,6 +645,18 @@ export function AdminPetsTutorsTab({
                     {tutor.email ?? tutor.id}
                     {tutor.phone ? ` · ${tutor.phone}` : ''}
                   </p>
+                  <div className="mt-1.5">
+                    {tutor.referral_partner_name ? (
+                      <Badge variant="success">
+                        Veio de: {tutor.referral_partner_name}
+                        {tutor.referral_coupon_code
+                          ? ` · QR ${tutor.referral_coupon_code}`
+                          : ''}
+                      </Badge>
+                    ) : (
+                      <Badge variant="neutral">Cadastro direto</Badge>
+                    )}
+                  </div>
                 </div>
                 <Badge variant="info">{tutor.pets_count} pet(s)</Badge>
               </li>
@@ -824,11 +858,24 @@ export function AdminPartnersAdsTab({
     status: 'active' | 'paused',
   ) => Promise<void>;
 }) {
+  const [expandedQrPartnerId, setExpandedQrPartnerId] = useState<string>('');
+  const [copiedPartnerId, setCopiedPartnerId] = useState<string>('');
+
+  async function handleCopyPartnerLink(partnerId: string, url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedPartnerId(partnerId);
+      setTimeout(() => setCopiedPartnerId(''), 2500);
+    } catch {
+      setCopiedPartnerId('');
+    }
+  }
+
   return (
     <div className="grid gap-5">
       <Card
         title={`Pet Shops & Farmácias Parceiras (${overview.partners.length})`}
-        description="Ative ou pause parceiros B2B, acompanhe cupons e descontos ativos na rede DrVet."
+        description="Cada parceiro possui QR Code próprio de indicação para rastrear exatamente de onde cada tutor veio. Baixe ou copie o QR Code aqui."
       >
         {overview.partners.length === 0 ? (
           <EmptyState
@@ -837,44 +884,144 @@ export function AdminPartnersAdsTab({
           />
         ) : (
           <ul className="grid gap-3">
-            {overview.partners.map((partner) => (
-              <li
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-[#f6faff] p-4"
-                key={partner.id}
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-[#153b50]">
-                      {partner.trade_name}
-                    </p>
-                    <Badge variant="info">
-                      {partner.kind === 'pharmacy' ? 'Farmácia' : 'Pet Shop'}
-                    </Badge>
-                    <Badge variant={partner.active ? 'success' : 'warning'}>
-                      {partner.active ? 'Ativo' : 'Pausado'}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {partner.city}/{partner.state} · Cupom:{' '}
-                    <span className="font-mono font-bold text-[#087a68]">
-                      {partner.coupon_code}
-                    </span>{' '}
-                    ({partner.discount_percent}% OFF) · Org: {partner.organization_name}
-                  </p>
-                </div>
-                <Button
-                  className="min-h-9 px-3 text-xs"
-                  disabled={busy}
-                  onClick={() =>
-                    void onTogglePartner(partner.id, !partner.active)
-                  }
-                  type="button"
-                  variant={partner.active ? 'outline' : 'secondary'}
+            {overview.partners.map((partner) => {
+              const isQrOpen = expandedQrPartnerId === partner.id;
+              const referredCount = partner.referred_tutors_count ?? 0;
+              const referredList = partner.referred_tutors ?? [];
+              const qrPath = buildPartnerQrPath({
+                couponCode: partner.coupon_code,
+                tradeName: partner.trade_name,
+              });
+              const qrUrl = buildPartnerQrAbsoluteUrl({
+                couponCode: partner.coupon_code,
+                tradeName: partner.trade_name,
+              });
+
+              return (
+                <li
+                  className="grid gap-3 rounded-2xl border border-slate-200 bg-[#f6faff] p-4"
+                  key={partner.id}
                 >
-                  {partner.active ? 'Pausar parceiro' : 'Ativar parceiro'}
-                </Button>
-              </li>
-            ))}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-[#153b50]">
+                          {partner.trade_name}
+                        </p>
+                        <Badge variant="info">
+                          {partner.kind === 'pharmacy' ? 'Farmácia' : 'Pet Shop'}
+                        </Badge>
+                        <Badge variant={partner.active ? 'success' : 'warning'}>
+                          {partner.active ? 'Ativo' : 'Pausado'}
+                        </Badge>
+                        <Badge variant={referredCount > 0 ? 'success' : 'neutral'}>
+                          {referredCount} tutor(es) indicado(s)
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {partner.city}/{partner.state} · Código QR:{' '}
+                        <span className="font-mono font-bold text-[#087a68]">
+                          {partner.coupon_code}
+                        </span>{' '}
+                        ({partner.discount_percent}% OFF) · Org: {partner.organization_name}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        className="min-h-9 px-3 text-xs"
+                        onClick={() =>
+                          setExpandedQrPartnerId(isQrOpen ? '' : partner.id)
+                        }
+                        type="button"
+                        variant={isQrOpen ? 'primary' : 'outline'}
+                      >
+                        {isQrOpen ? 'Ocultar QR Code' : 'Ver QR Code & Indicados'}
+                      </Button>
+                      <Button
+                        className="min-h-9 px-3 text-xs"
+                        disabled={busy}
+                        onClick={() =>
+                          void onTogglePartner(partner.id, !partner.active)
+                        }
+                        type="button"
+                        variant={partner.active ? 'outline' : 'secondary'}
+                      >
+                        {partner.active ? 'Pausar parceiro' : 'Ativar parceiro'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {isQrOpen && (
+                    <div className="grid gap-4 border-t border-slate-200 pt-3 sm:grid-cols-[auto_1fr]">
+                      <QrCodeBox
+                        compact
+                        downloadName={`qr-parceiro-${partner.coupon_code.toLowerCase()}.png`}
+                        size={150}
+                        subtitle={`QR ${partner.coupon_code} · ${partner.discount_percent}% OFF`}
+                        title={partner.trade_name}
+                        value={qrUrl}
+                      />
+                      <div className="grid content-start gap-3">
+                        <div>
+                          <p className="text-xs font-bold text-[#153b50]">
+                            Link exclusivo de indicação deste parceiro
+                          </p>
+                          <p className="mt-1 break-all rounded-lg border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-700">
+                            {qrUrl}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <Button
+                              className="min-h-8 px-3 text-xs"
+                              onClick={() => void handleCopyPartnerLink(partner.id, qrUrl)}
+                              type="button"
+                              variant="secondary"
+                            >
+                              {copiedPartnerId === partner.id
+                                ? 'Link copiado!'
+                                : 'Copiar link QR'}
+                            </Button>
+                            <Link
+                              className="inline-flex min-h-8 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-[#153b50] hover:bg-slate-50"
+                              href={qrPath}
+                            >
+                              Abrir tela de cadastro →
+                            </Link>
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-xs font-bold text-[#153b50]">
+                            Tutores que vieram por este parceiro ({referredList.length})
+                          </p>
+                          {referredList.length === 0 ? (
+                            <p className="mt-1 text-xs text-slate-500">
+                              Nenhum tutor cadastrado via este QR Code ainda.
+                            </p>
+                          ) : (
+                            <ul className="mt-1.5 grid gap-1.5">
+                              {referredList.slice(0, 10).map((ref) => (
+                                <li
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-1.5 text-xs"
+                                  key={`${partner.id}-${ref.tutor_id}`}
+                                >
+                                  <span className="font-semibold text-[#153b50]">
+                                    {ref.display_name}
+                                    {ref.email ? ` (${ref.email})` : ''}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500">
+                                    {formatDateTime(ref.created_at)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

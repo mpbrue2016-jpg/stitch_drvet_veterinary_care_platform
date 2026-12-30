@@ -261,6 +261,31 @@ export async function registrarAtribuicaoParceiro(
   }
 }
 
+export async function buscarParceiroPorCupom(
+  couponCode: string,
+): Promise<{ partner: PartnerListing | null }> {
+  try {
+    const normalized = couponCode.trim().toUpperCase();
+    if (!normalized) return { partner: null };
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('partner_listings')
+      .select(
+        'id, organization_id, kind, trade_name, city, state, coupon_code, discount_percent, active',
+      )
+      .ilike('coupon_code', normalized)
+      .eq('active', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw error;
+    return { partner: data ?? null };
+  } catch {
+    return { partner: null };
+  }
+}
+
 export async function buscarAtribuicaoAtiva(): Promise<{
   attribution: PartnerAttribution | null;
 }> {
@@ -272,7 +297,7 @@ export async function buscarAtribuicaoAtiva(): Promise<{
     const { data, error } = await supabase
       .from('partner_attributions')
       .select(
-        'id, tutor_id, partner_listing_id, organization_id, coupon_code, discount_percent, source, active, updated_at',
+        'id, tutor_id, partner_listing_id, organization_id, coupon_code, discount_percent, source, active, created_at, updated_at',
       )
       .eq('tutor_id', authData.user.id)
       .eq('active', true)
@@ -281,11 +306,94 @@ export async function buscarAtribuicaoAtiva(): Promise<{
       .maybeSingle();
 
     if (error) throw error;
-    return { attribution: data ?? null };
+    if (!data) return { attribution: null };
+
+    let partnerInfo: {
+      trade_name: string;
+      city: string;
+      state: string;
+      kind: PartnerKind;
+    } | null = null;
+    if (data.partner_listing_id) {
+      const { data: listing } = await supabase
+        .from('partner_listings')
+        .select('trade_name, city, state, kind')
+        .eq('id', data.partner_listing_id)
+        .maybeSingle();
+      partnerInfo = listing ?? null;
+    }
+
+    return {
+      attribution: {
+        ...data,
+        partner_name: partnerInfo?.trade_name ?? null,
+        partner_city: partnerInfo?.city ?? null,
+        partner_state: partnerInfo?.state ?? null,
+        partner_kind: partnerInfo?.kind ?? null,
+      },
+    };
   } catch (error) {
     throw toFriendlyError(
       error,
       'Não foi possível consultar o cupom vinculado.',
+    );
+  }
+}
+
+export async function listarIndicacoesParceiro(): Promise<{
+  attributions: PartnerAttribution[];
+}> {
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('partner_attributions')
+      .select(
+        'id, tutor_id, partner_listing_id, organization_id, coupon_code, discount_percent, source, active, created_at, updated_at',
+      )
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (error) throw error;
+    const rows = data ?? [];
+    const listingIds = Array.from(
+      new Set(
+        rows
+          .map((item) => item.partner_listing_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const listingById = new Map<
+      string,
+      { trade_name: string; city: string; state: string; kind: PartnerKind }
+    >();
+    if (listingIds.length > 0) {
+      const { data: listings } = await supabase
+        .from('partner_listings')
+        .select('id, trade_name, city, state, kind')
+        .in('id', listingIds);
+      for (const l of listings ?? []) {
+        listingById.set(l.id, l);
+      }
+    }
+
+    return {
+      attributions: rows.map((row) => {
+        const listing = row.partner_listing_id
+          ? listingById.get(row.partner_listing_id)
+          : undefined;
+        return {
+          ...row,
+          partner_name: listing?.trade_name ?? null,
+          partner_city: listing?.city ?? null,
+          partner_state: listing?.state ?? null,
+          partner_kind: listing?.kind ?? null,
+        };
+      }),
+    };
+  } catch (error) {
+    throw toFriendlyError(
+      error,
+      'Não foi possível carregar os tutores indicados pelo QR Code.',
     );
   }
 }

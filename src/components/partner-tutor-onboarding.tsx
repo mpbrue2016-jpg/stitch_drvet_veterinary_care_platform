@@ -13,18 +13,27 @@ import {
 } from '@/services/auth.service';
 import {
   buscarAtribuicaoAtiva,
+  buscarParceiroPorCupom,
   registrarAtribuicaoParceiro,
 } from '@/services/partners.service';
 import { criarPet, listarPets } from '@/services/pets.service';
-import type { PartnerAttribution, Pet, UserProfile } from '@/types/entities';
+import type {
+  PartnerAttribution,
+  PartnerListing,
+  Pet,
+  UserProfile,
+} from '@/types/entities';
 
 type Step = 'account' | 'pet' | 'success';
 
 export function PartnerTutorOnboarding() {
   const configured = isSupabaseConfigured();
   const [step, setStep] = useState<Step>('account');
-  const [couponCode, setCouponCode] = useState('DRVET15');
-  const [partnerName, setPartnerName] = useState('Pet Care Parceiro Credenciado');
+  const [couponCode, setCouponCode] = useState('');
+  const [partnerName, setPartnerName] = useState('');
+  const [resolvedPartner, setResolvedPartner] = useState<PartnerListing | null>(
+    null,
+  );
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
 
   const [displayName, setDisplayName] = useState('');
@@ -50,11 +59,22 @@ export function PartnerTutorOnboarding() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const cupom = params.get('cupom');
-    const parceiro = params.get('parceiro');
-    if (cupom) setCouponCode(cupom.trim().toUpperCase().slice(0, 24));
-    if (parceiro) setPartnerName(parceiro.trim().slice(0, 80));
-  }, []);
+    const cupom = params.get('cupom')?.trim().toUpperCase().slice(0, 24) ?? '';
+    const parceiro = params.get('parceiro')?.trim().slice(0, 80) ?? '';
+    if (cupom) {
+      setCouponCode(cupom);
+      if (configured) {
+        void buscarParceiroPorCupom(cupom).then(({ partner }) => {
+          if (partner) {
+            setResolvedPartner(partner);
+            setPartnerName(partner.trade_name);
+            setCouponCode(partner.coupon_code);
+          }
+        });
+      }
+    }
+    if (parceiro) setPartnerName(parceiro);
+  }, [configured]);
 
   const syncSession = useCallback(async () => {
     if (!configured) {
@@ -84,6 +104,9 @@ export function PartnerTutorOnboarding() {
           if (activeAttr.attribution) {
             setAttribution(activeAttr.attribution);
             setCouponCode(activeAttr.attribution.coupon_code);
+            if (activeAttr.attribution.partner_name) {
+              setPartnerName(activeAttr.attribution.partner_name);
+            }
           }
         }
 
@@ -121,7 +144,10 @@ export function PartnerTutorOnboarding() {
               'Confira os dados do cadastro.',
           );
         }
-        const callbackNext = `/cadastro?cupom=${encodeURIComponent(couponCode)}&parceiro=${encodeURIComponent(partnerName)}`;
+        const normalizedCoupon = couponCode.trim().toUpperCase();
+        const callbackNext = normalizedCoupon
+          ? `/cadastro?cupom=${encodeURIComponent(normalizedCoupon)}${partnerName ? `&parceiro=${encodeURIComponent(partnerName)}` : ''}`
+          : '/cadastro';
         const redirect =
           typeof window !== 'undefined'
             ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackNext)}`
@@ -131,6 +157,9 @@ export function PartnerTutorOnboarding() {
           password: parsedSignup.data.password,
           displayName: parsedSignup.data.displayName,
           emailRedirectTo: redirect,
+          metadata: normalizedCoupon
+            ? { referral_coupon: normalizedCoupon }
+            : undefined,
         });
         if (
           result.session &&
@@ -230,20 +259,33 @@ export function PartnerTutorOnboarding() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">
             {attribution
-              ? `Cupom vinculado (${attribution.discount_percent}% OFF)`
-              : 'Atendimento Parceiro Verificado'}
+              ? `Origem vinculada · ${attribution.discount_percent}% OFF`
+              : resolvedPartner
+                ? `${resolvedPartner.kind === 'pharmacy' ? 'Farmácia' : 'Pet Shop'} Parceiro Verificado · ${resolvedPartner.discount_percent}% OFF`
+                : couponCode
+                  ? 'Indicação via QR Code Parceiro'
+                  : 'Cadastro Direto DrVet'}
           </span>
-          <h2 className="mt-2 text-lg font-extrabold sm:text-xl">{partnerName}</h2>
+          <h2 className="mt-2 text-lg font-extrabold sm:text-xl">
+            {resolvedPartner?.trade_name ||
+              attribution?.partner_name ||
+              partnerName ||
+              'Rede Credenciada DrVet'}
+          </h2>
           <p className="mt-1 text-xs text-slate-300">
-            Benefício promocional vinculado para a 1ª teleconsulta veterinária.
+            {resolvedPartner
+              ? `${resolvedPartner.city}/${resolvedPartner.state} · A origem do seu cadastro ficará identificada automaticamente na sua conta.`
+              : couponCode
+                ? 'A origem da indicação ficará vinculada à sua conta para benefícios e identificação do parceiro.'
+                : 'Se você veio de um Pet Shop ou Farmácia parceira, informe o código do QR Code abaixo.'}
           </p>
         </div>
         <div className="rounded-xl border border-emerald-400/40 bg-white/10 px-4 py-2.5 text-center">
           <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            {attribution ? 'Cupom Salvo na Conta' : 'Cupom QR Ativo'}
+            {attribution ? 'Código Salvo na Conta' : 'Código do Parceiro'}
           </p>
           <p className="mt-0.5 text-xl font-extrabold tracking-widest text-white">
-            {couponCode}
+            {couponCode || 'DIRETO'}
           </p>
         </div>
       </div>
@@ -308,6 +350,16 @@ export function PartnerTutorOnboarding() {
           </div>
 
           <form className="grid gap-4" onSubmit={(event) => void handleAccountSubmit(event)}>
+            {!resolvedPartner && (
+              <Input
+                label="Código do Parceiro / QR Code (opcional)"
+                maxLength={24}
+                name="couponCode"
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="Ex.: PETAMIGO10"
+                value={couponCode}
+              />
+            )}
             {authMode === 'signup' && (
               <Input
                 label="Seu nome completo"

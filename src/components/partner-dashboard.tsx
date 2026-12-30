@@ -18,12 +18,18 @@ import {
   Toast,
 } from '@/components/ui';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { buildPartnerQrAbsoluteUrl, buildPartnerQrPath } from '@/lib/partner-qr';
 import { buscarResumoFinanceiro, listarComissoes } from '@/services/commissions.service';
-import { listarCampanhasAds, listarParceirosAtivos } from '@/services/partners.service';
+import {
+  listarCampanhasAds,
+  listarIndicacoesParceiro,
+  listarParceirosAtivos,
+} from '@/services/partners.service';
 import type {
   AdCampaign,
   CommissionEntry,
   CommissionSummary,
+  PartnerAttribution,
   PartnerListing,
 } from '@/types/entities';
 
@@ -58,6 +64,7 @@ export function PartnerDashboard() {
   const [partners, setPartners] = useState<PartnerListing[]>([]);
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
   const [commissions, setCommissions] = useState<CommissionEntry[]>([]);
+  const [attributions, setAttributions] = useState<PartnerAttribution[]>([]);
   const [summary, setSummary] = useState<CommissionSummary | null>(null);
   const [selectedPartnerId, setSelectedPartnerId] = useState('');
   const [origin, setOrigin] = useState('');
@@ -79,16 +86,20 @@ export function PartnerDashboard() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [partnersRes, campaignsRes, commRes, sumRes] = await Promise.all([
+      const [partnersRes, campaignsRes, commRes, sumRes, attrRes] = await Promise.all([
         listarParceirosAtivos(),
         listarCampanhasAds(),
         listarComissoes({ origin: 'pharmacy_split' }).catch(() => ({ entries: [] })),
         buscarResumoFinanceiro().catch(() => null),
+        listarIndicacoesParceiro().catch(() => ({
+          attributions: [] as PartnerAttribution[],
+        })),
       ]);
       setPartners(partnersRes.partners);
       setCampaigns(campaignsRes.campaigns);
       setCommissions(commRes.entries);
       setSummary(sumRes);
+      setAttributions(attrRes.attributions);
       setSelectedPartnerId((current) => current || partnersRes.partners[0]?.id || '');
     } catch (error) {
       setErrorMessage(
@@ -107,9 +118,26 @@ export function PartnerDashboard() {
 
   const activePartner = partners.find((p) => p.id === selectedPartnerId) ?? partners[0];
   const qrInvitePath = activePartner
-    ? `/cadastro?cupom=${encodeURIComponent(activePartner.coupon_code)}&parceiro=${encodeURIComponent(activePartner.trade_name)}`
-    : '/cadastro?cupom=DRVET15';
-  const qrAbsoluteUrl = origin ? `${origin}${qrInvitePath}` : qrInvitePath;
+    ? buildPartnerQrPath({
+        couponCode: activePartner.coupon_code,
+        tradeName: activePartner.trade_name,
+      })
+    : '/cadastro';
+  const qrAbsoluteUrl = activePartner
+    ? buildPartnerQrAbsoluteUrl({
+        origin,
+        couponCode: activePartner.coupon_code,
+        tradeName: activePartner.trade_name,
+      })
+    : qrInvitePath;
+
+  const scopedAttributions = activePartner
+    ? attributions.filter(
+        (item) =>
+          item.partner_listing_id === activePartner.id ||
+          item.coupon_code.toUpperCase() === activePartner.coupon_code.toUpperCase(),
+      )
+    : attributions;
 
   const orgCampaigns = activePartner
     ? campaigns.filter((item) => item.organization_id === activePartner.organization_id)
@@ -171,6 +199,12 @@ export function PartnerDashboard() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
+          detail="Tutores captados pelo seu QR Code"
+          icon="📲"
+          label="Tutores Indicados"
+          value={loading ? '…' : String(scopedAttributions.length)}
+        />
+        <MetricCard
           detail="Unidades B2B ativas na rede"
           icon="🏪"
           label="Lojas & Farmácias"
@@ -183,13 +217,7 @@ export function PartnerDashboard() {
           value={loading ? '…' : formatCurrency(pharmacySplitTotalCents)}
         />
         <MetricCard
-          detail={`${activeCampaigns} campanhas ativas`}
-          icon="📣"
-          label="Cliques DrVet Ads"
-          value={loading ? '…' : String(totalClicks)}
-        />
-        <MetricCard
-          detail={summary ? summary.period_label : 'Sem conta configurada'}
+          detail={summary ? summary.period_label : `${activeCampaigns} campanhas · ${totalClicks} cliques`}
           icon="D+1"
           label="Saldo disponível"
           value={loading ? '…' : summary ? formatCurrency(summary.available_cents) : 'R$ 0,00'}
@@ -263,15 +291,22 @@ export function PartnerDashboard() {
                   <p className="break-all rounded-lg bg-white p-2 font-mono text-[11px] text-slate-700">
                     {qrInvitePath}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 print:hidden">
                     <Button onClick={() => void handleCopyQrLink()} type="button" variant="secondary">
                       Copiar link QR
+                    </Button>
+                    <Button
+                      onClick={() => window.print()}
+                      type="button"
+                      variant="outline"
+                    >
+                      Imprimir placa QR
                     </Button>
                     <Link
                       className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-brand-ink hover:bg-brand-ice"
                       href={qrInvitePath}
                     >
-                      Testar onboarding
+                      Testar cadastro
                     </Link>
                   </div>
                 </div>
@@ -280,7 +315,57 @@ export function PartnerDashboard() {
           )}
         </Card>
 
-        <div className="lg:col-span-2">
+        <div className="grid gap-6 lg:col-span-2">
+          <Card
+            description="Tutores que escanearam o QR Code desta unidade e ficaram vinculados à sua indicação."
+            title={`Tutores indicados pelo meu QR Code (${scopedAttributions.length})`}
+          >
+            {loading ? (
+              <Skeleton className="h-32 w-full" />
+            ) : scopedAttributions.length === 0 ? (
+              <EmptyState
+                description="Compartilhe ou imprima o QR Code ao lado. Assim que um tutor se cadastrar, a origem aparecerá automaticamente aqui."
+                title="Nenhuma indicação registrada ainda"
+              />
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    <TableHead>Identificador do Tutor</TableHead>
+                    <TableHead>Código QR</TableHead>
+                    <TableHead>Benefício</TableHead>
+                    <TableHead>Data do vínculo</TableHead>
+                    <TableHead>Status</TableHead>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scopedAttributions.slice(0, 20).map((item) => (
+                    <tr key={item.id}>
+                      <TableCell className="font-mono text-xs font-semibold">
+                        Tutor #{item.tutor_id.slice(0, 8).toUpperCase()}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs font-bold text-[#087a68]">
+                        {item.coupon_code}
+                      </TableCell>
+                      <TableCell>{item.discount_percent}% OFF</TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {new Intl.DateTimeFormat('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        }).format(new Date(item.created_at ?? item.updated_at))}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={item.active ? 'success' : 'neutral'}>
+                          {item.active ? 'Vinculado' : 'Histórico'}
+                        </Badge>
+                      </TableCell>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </Card>
+
           <Card
             description="Lançamentos recentes de dispensação e performance de anúncios B2B da unidade."
             title="Dispensação & Campanhas Ativas"

@@ -427,7 +427,12 @@ export interface PartnerAttribution {
   discount_percent: number;
   source: string;
   active: boolean;
+  created_at?: string;
   updated_at: string;
+  partner_name?: string | null;
+  partner_city?: string | null;
+  partner_state?: string | null;
+  partner_kind?: PartnerKind | null;
 }
 
 export interface RoleApplication {

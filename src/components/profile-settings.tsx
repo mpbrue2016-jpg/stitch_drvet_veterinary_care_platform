@@ -46,6 +46,7 @@ import {
   atualizarMeuPerfilVeterinario,
   listarOrganizacoesEVeterinarios,
 } from '@/services/organizations.service';
+import { buscarAtribuicaoAtiva } from '@/services/partners.service';
 import { listarPets } from '@/services/pets.service';
 import {
   gerarCaminhoSeguroStorage,
@@ -59,6 +60,7 @@ import {
 import type { UserRole } from '@/types/database';
 import type {
   Organization,
+  PartnerAttribution,
   RoleApplication,
   UserProfile,
   VeterinarianProfile,
@@ -102,6 +104,9 @@ export function ProfileSettings() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [vetRecords, setVetRecords] = useState<VeterinarianProfile[]>([]);
   const [applications, setApplications] = useState<RoleApplication[]>([]);
+  const [partnerOrigin, setPartnerOrigin] = useState<PartnerAttribution | null>(
+    null,
+  );
   const [petsCount, setPetsCount] = useState(0);
   const [activeSubsCount, setActiveSubsCount] = useState(0);
   const [paymentsCount, setPaymentsCount] = useState(0);
@@ -146,22 +151,31 @@ export function ProfileSettings() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [userProfile, orgsRes, petsRes, subsRes, paymentsRes, appsRes, bioRes] =
-        await Promise.all([
-          buscarPerfilAtual(),
-          listarOrganizacoesEVeterinarios().catch(() => ({
-            organizations: [] as Organization[],
-            professionals: [] as VeterinarianProfile[],
-            currentUserId: '',
-          })),
-          listarPets().catch(() => ({ pets: [] })),
-          listarAssinaturasPet().catch(() => ({ subscriptions: [] })),
-          listarPagamentosUsuario().catch(() => ({ payments: [] })),
-          listarMinhasSolicitacoesPerfil().catch(() => ({
-            applications: [] as RoleApplication[],
-          })),
-          consultarBiometriaFacial().catch(() => null),
-        ]);
+      const [
+        userProfile,
+        orgsRes,
+        petsRes,
+        subsRes,
+        paymentsRes,
+        appsRes,
+        bioRes,
+        attrRes,
+      ] = await Promise.all([
+        buscarPerfilAtual(),
+        listarOrganizacoesEVeterinarios().catch(() => ({
+          organizations: [] as Organization[],
+          professionals: [] as VeterinarianProfile[],
+          currentUserId: '',
+        })),
+        listarPets().catch(() => ({ pets: [] })),
+        listarAssinaturasPet().catch(() => ({ subscriptions: [] })),
+        listarPagamentosUsuario().catch(() => ({ payments: [] })),
+        listarMinhasSolicitacoesPerfil().catch(() => ({
+          applications: [] as RoleApplication[],
+        })),
+        consultarBiometriaFacial().catch(() => null),
+        buscarAtribuicaoAtiva().catch(() => ({ attribution: null })),
+      ]);
 
       setProfile(userProfile);
       setDisplayName(userProfile?.display_name ?? '');
@@ -191,6 +205,7 @@ export function ProfileSettings() {
       );
       setPaymentsCount(paymentsRes.payments.length);
       setBiometricsStatus(bioRes);
+      setPartnerOrigin(attrRes.attribution);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -973,6 +988,37 @@ export function ProfileSettings() {
                     </div>
                   )}
                 </div>
+              )}
+            </Card>
+
+            <Card
+              description="Identificação do parceiro (Pet Shop ou Farmácia) cujo QR Code originou o seu cadastro."
+              title="Origem da indicação"
+            >
+              {partnerOrigin ? (
+                <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#153b50]">
+                      {partnerOrigin.partner_name ?? 'Parceiro Credenciado DrVet'}
+                    </span>
+                    <Badge variant="success">
+                      {partnerOrigin.discount_percent}% OFF
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-700">
+                    Código QR:{' '}
+                    <span className="font-mono font-bold text-[#087a68]">
+                      {partnerOrigin.coupon_code}
+                    </span>
+                    {partnerOrigin.partner_city
+                      ? ` · ${partnerOrigin.partner_city}/${partnerOrigin.partner_state ?? ''}`
+                      : ''}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-600">
+                  Cadastro direto na plataforma DrVet (sem QR Code de parceiro vinculado).
+                </p>
               )}
             </Card>
 

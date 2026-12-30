@@ -1206,7 +1206,7 @@ export interface Database {
         Args: {
           target_organization: string;
           target_user: string;
-          target_is_gp: boolean;
+          target_is_general: boolean;
         };
         Returns: Database['public']['Tables']['veterinarian_profiles']['Row'];
       };
