@@ -55,6 +55,7 @@ export function LoginForm({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [emailCooldownSeconds, setEmailCooldownSeconds] = useState(0);
   const [showResendConfirmation, setShowResendConfirmation] = useState(
     initialErrorCode === 'unconfirmed',
   );
@@ -77,6 +78,14 @@ export function LoginForm({
     name: string;
     email: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (emailCooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setEmailCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [emailCooldownSeconds]);
 
   useEffect(() => {
     if (!isConfigured || initialErrorCode) return;
@@ -105,6 +114,7 @@ export function LoginForm({
   }
 
   async function handleResendConfirmation() {
+    if (emailCooldownSeconds > 0 || isResending) return;
     setMessage('');
     setErrorMessage('');
     const parsedEmail = resetRequestSchema.safeParse({ email: emailInput.trim() });
@@ -122,8 +132,9 @@ export function LoginForm({
         parsedEmail.data.email,
         `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
       );
+      setEmailCooldownSeconds(60);
       setMessage(
-        'Se a conta estiver aguardando confirmação, reenviamos o link para o seu e-mail.',
+        'Se a conta estiver aguardando confirmação, reenviamos o link para o seu e-mail. Verifique também a pasta de Spam antes de solicitar novamente.',
       );
     } catch (error) {
       setErrorMessage(
@@ -190,12 +201,14 @@ export function LoginForm({
 
     try {
       if (mode === 'reset') {
+        if (emailCooldownSeconds > 0) return;
         await enviarRecuperacaoSenha(
           email,
           `${window.location.origin}/auth/callback?next=/senha/nova`,
         );
+        setEmailCooldownSeconds(60);
         setMessage(
-          'Se houver uma conta cadastrada com esse e-mail, enviaremos um link para redefinir sua senha.',
+          'Se houver uma conta cadastrada com esse e-mail, enviaremos um link para redefinir sua senha. Verifique também a pasta de Spam.',
         );
         return;
       }
@@ -217,8 +230,9 @@ export function LoginForm({
           return;
         }
         setShowResendConfirmation(true);
+        setEmailCooldownSeconds(60);
         setMessage(
-          'Conta criada! Abra o link enviado para o seu e-mail para confirmar o cadastro e entrar.',
+          'Conta criada! Abra o link enviado para o seu e-mail (confira também Spam/Promoções) para confirmar o cadastro e entrar.',
         );
         return;
       }
@@ -481,27 +495,37 @@ export function LoginForm({
 
               {showResendConfirmation && isConfigured && (
                 <button
-                  className="min-h-10 rounded-xl border border-[#087a68]/30 bg-[#ebf5ff] px-4 text-xs font-bold text-[#087a68] hover:bg-[#dff0ff] disabled:opacity-60"
-                  disabled={isResending || isSubmitting}
+                  className="min-h-10 rounded-xl border border-[#087a68]/30 bg-[#ebf5ff] px-4 text-xs font-bold text-[#087a68] hover:bg-[#dff0ff] disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={
+                    isResending || isSubmitting || emailCooldownSeconds > 0
+                  }
                   onClick={() => void handleResendConfirmation()}
                   type="button"
                 >
                   {isResending
                     ? 'Reenviando link de confirmação...'
-                    : 'Reenviar e-mail de confirmação'}
+                    : emailCooldownSeconds > 0
+                      ? `Aguarde ${emailCooldownSeconds}s para reenviar`
+                      : 'Reenviar e-mail de confirmação'}
                 </button>
               )}
 
               <button
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#087a68] px-5 font-bold text-white transition hover:bg-[#066355] disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={!isConfigured || isSubmitting}
+                disabled={
+                  !isConfigured ||
+                  isSubmitting ||
+                  (mode === 'reset' && emailCooldownSeconds > 0)
+                }
                 type="submit"
               >
                 {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {isSubmitting
                   ? 'Aguarde...'
                   : mode === 'reset'
-                    ? 'Enviar instruções'
+                    ? emailCooldownSeconds > 0
+                      ? `Aguarde ${emailCooldownSeconds}s para enviar novamente`
+                      : 'Enviar instruções'
                     : mode === 'signup'
                       ? 'Criar conta'
                       : 'Entrar'}

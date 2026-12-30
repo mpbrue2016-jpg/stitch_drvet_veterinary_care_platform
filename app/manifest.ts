@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'DrVets Telemedicina Veterinária',
     short_name: 'DrVets',
     description:
-      'Telemedicina veterinária 24h, agenda de consultas, prontuário clínico e alertas em tempo real.',
+      'Telemedicina veterinária, agenda de consultas, prontuário clínico SOAP e alertas em tempo real.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
