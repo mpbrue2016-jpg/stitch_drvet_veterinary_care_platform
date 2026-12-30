@@ -243,36 +243,44 @@ export function WeeklyAgenda({ setup }: { setup?: ReactNode }) {
   useEffect(() => {
     if (!configured || !currentUserId) return;
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`vet-individual-agenda-${currentUserId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'appointments',
-          filter: `veterinarian_id=eq.${currentUserId}`,
-        },
-        () => {
-          void loadAgendaData();
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `recipient_id=eq.${currentUserId}`,
-        },
-        () => {
-          void loadAgendaData();
-        },
-      )
-      .subscribe();
+    const channelName = `vet-individual-agenda-${currentUserId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'appointments',
+            filter: `veterinarian_id=eq.${currentUserId}`,
+          },
+          () => {
+            void loadAgendaData();
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_id=eq.${currentUserId}`,
+          },
+          () => {
+            void loadAgendaData();
+          },
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel).catch(() => null);
+      }
     };
   }, [configured, currentUserId, loadAgendaData]);
 

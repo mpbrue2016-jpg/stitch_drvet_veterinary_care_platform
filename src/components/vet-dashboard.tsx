@@ -189,36 +189,44 @@ export function VetDashboard() {
   useEffect(() => {
     if (!configured || !currentVetId) return;
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`vet-queue-live-${currentVetId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'appointments',
-          filter: `veterinarian_id=eq.${currentVetId}`,
-        },
-        () => {
-          void loadDashboard();
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'teleconsultation_sessions',
-          filter: `veterinarian_id=eq.${currentVetId}`,
-        },
-        () => {
-          void loadDashboard();
-        },
-      )
-      .subscribe();
+    const channelName = `vet-queue-live-${currentVetId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'appointments',
+            filter: `veterinarian_id=eq.${currentVetId}`,
+          },
+          () => {
+            void loadDashboard();
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'teleconsultation_sessions',
+            filter: `veterinarian_id=eq.${currentVetId}`,
+          },
+          () => {
+            void loadDashboard();
+          },
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel).catch(() => null);
+      }
     };
   }, [configured, currentVetId, loadDashboard]);
 

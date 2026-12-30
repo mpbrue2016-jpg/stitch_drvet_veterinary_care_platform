@@ -255,24 +255,32 @@ export function inscreverMensagensTeleconsulta(
   onInsert: (msg: TeleconsultationMessage) => void,
 ) {
   const supabase = getSupabaseClient();
-  const channel = supabase
-    .channel(`teleconsulta-chat-${sessionId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'teleconsultation_messages',
-        filter: `session_id=eq.${sessionId}`,
-      },
-      (payload) => {
-        const row = payload.new as TeleconsultationMessage;
-        if (row?.id) onInsert(row);
-      },
-    )
-    .subscribe();
+  const channelName = `teleconsulta-chat-${sessionId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  try {
+    channel = supabase
+      .channel(channelName)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'teleconsultation_messages',
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const row = payload.new as TeleconsultationMessage;
+          if (row?.id) onInsert(row);
+        },
+      )
+      .subscribe();
+  } catch {
+    channel = null;
+  }
 
   return () => {
-    void supabase.removeChannel(channel);
+    if (channel) {
+      void supabase.removeChannel(channel).catch(() => null);
+    }
   };
 }
