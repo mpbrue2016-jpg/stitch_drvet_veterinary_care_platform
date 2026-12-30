@@ -11,6 +11,8 @@ export default async function LoginPage({
     email?: string;
     error?: string;
     confirm_email?: string;
+    perfil?: string;
+    modo?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -21,7 +23,9 @@ export default async function LoginPage({
       initialConfirmRequired={params.confirm_email === 'required'}
       initialEmail={params.email ?? ''}
       initialErrorCode={params.error ?? ''}
+      initialMode={params.modo ?? ''}
       initialNext={params.next ?? ''}
+      initialProfileTab={params.perfil ?? ''}
       initialPublicConfig={publicConfig}
     />
   );

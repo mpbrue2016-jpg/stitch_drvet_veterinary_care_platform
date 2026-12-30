@@ -4,15 +4,31 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Loader2, LogOut, ShieldCheck } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  HeartHandshake,
+  Loader2,
+  LogOut,
+  PawPrint,
+  ShieldCheck,
+  Stethoscope,
+  Store,
+} from 'lucide-react';
 import { FacialBiometricsCapture } from '@/components/facial-biometrics-capture';
 import { sanitizeNextPath } from '@/lib/auth/guards';
 import {
   configureBrowserSupabase,
   hasBrowserSupabaseConfig,
 } from '@/lib/supabase';
-import { loginSchema, resetRequestSchema, signUpSchema } from '@/lib/validations';
 import {
+  loginSchema,
+  resetRequestSchema,
+  signUpSchema,
+  strictRoleApplicationSchema,
+} from '@/lib/validations';
+import {
+  atualizarPerfilAtual,
   buscarPerfilAtual,
   cadastrarUsuario,
   entrarComEmailSenha,
@@ -21,8 +37,10 @@ import {
   sairDaConta,
 } from '@/services/auth.service';
 import { consultarBiometriaFacial } from '@/services/biometrics.service';
+import { enviarSolicitacaoPerfil } from '@/services/operations.service';
 
 type AuthMode = 'login' | 'signup' | 'reset';
+type ProfilePortal = 'tutor' | 'veterinarian' | 'partner' | 'admin';
 
 export interface LoginFormProps {
   initialPublicConfig: { url: string; key: string } | null;
@@ -30,6 +48,93 @@ export interface LoginFormProps {
   initialEmail: string;
   initialErrorCode: string;
   initialConfirmRequired: boolean;
+  initialProfileTab?: string;
+  initialMode?: string;
+}
+
+const PORTAL_CONFIG: Record<
+  ProfilePortal,
+  {
+    label: string;
+    badge: string;
+    loginTitle: string;
+    loginSubtitle: string;
+    signupTitle: string;
+    signupSubtitle: string;
+    signupButton: string;
+    loginButton: string;
+    allowSignup: boolean;
+  }
+> = {
+  tutor: {
+    label: 'Tutor',
+    badge: 'Área do Tutor',
+    loginTitle: 'Entrar como Tutor',
+    loginSubtitle:
+      'Acesse seus pets, agendamentos, teleconsultas, carteira de vacinas, exames e receitas.',
+    signupTitle: 'Criar conta de Tutor',
+    signupSubtitle:
+      'Cadastre sua conta gratuita para registrar seus animais e agendar teleconsultas.',
+    signupButton: 'Criar conta de Tutor',
+    loginButton: 'Entrar como Tutor',
+    allowSignup: true,
+  },
+  veterinarian: {
+    label: 'Veterinário',
+    badge: 'Médico-Veterinário (CRMV)',
+    loginTitle: 'Entrar como Veterinário',
+    loginSubtitle:
+      'Acesse sua agenda individual, fila de teleconsultas, prontuários SOAP, receitas e comissões.',
+    signupTitle: 'Cadastro de Veterinário',
+    signupSubtitle:
+      'Crie sua conta e envie seu CRMV para aprovação do Administrador Master.',
+    signupButton: 'Criar conta e enviar CRMV',
+    loginButton: 'Entrar como Veterinário',
+    allowSignup: true,
+  },
+  partner: {
+    label: 'Parceiro',
+    badge: 'Pet Shop & Farmácia B2B',
+    loginTitle: 'Entrar como Parceiro B2B',
+    loginSubtitle:
+      'Gerencie sua loja, cupons QR de balcão, campanhas DrVet Ads e repasses.',
+    signupTitle: 'Cadastro de Parceiro B2B',
+    signupSubtitle:
+      'Crie sua conta e envie o CNPJ do seu Pet Shop ou Farmácia para credenciamento.',
+    signupButton: 'Criar conta e credenciar loja',
+    loginButton: 'Entrar como Parceiro',
+    allowSignup: true,
+  },
+  admin: {
+    label: 'Admin',
+    badge: 'Administrador Master · Acesso Exclusivo',
+    loginTitle: 'Acesso Admin Master',
+    loginSubtitle:
+      'Área restrita ao administrador principal do DrVet. Entre com seu e-mail e senha de administrador.',
+    signupTitle: 'Acesso Admin Master',
+    signupSubtitle: 'Acesso restrito ao administrador principal.',
+    signupButton: 'Entrar como Admin Master',
+    loginButton: 'Entrar como Admin Master',
+    allowSignup: false,
+  },
+};
+
+function resolveInitialPortal(raw?: string): ProfilePortal {
+  const normalized = (raw ?? '').trim().toLowerCase();
+  if (
+    normalized === 'veterinarian' ||
+    normalized === 'vet' ||
+    normalized === 'veterinario'
+  ) {
+    return 'veterinarian';
+  }
+  if (normalized === 'partner' || normalized === 'parceiro') {
+    return 'partner';
+  }
+  if (normalized === 'admin' || normalized === 'master') {
+    return 'admin';
+  }
+  return 'tutor';
 }
 
 export function LoginForm({
@@ -38,6 +143,8 @@ export function LoginForm({
   initialEmail,
   initialErrorCode,
   initialConfirmRequired,
+  initialProfileTab,
+  initialMode,
 }: LoginFormProps) {
   if (initialPublicConfig) {
     configureBrowserSupabase(initialPublicConfig);
@@ -48,19 +155,31 @@ export function LoginForm({
   const hasExplicitNext = Boolean(initialNext.trim());
   const nextPath = sanitizeNextPath(initialNext, '/agendamento');
 
-  function getLandingPathByRole(role?: string | null): string {
-    if (hasExplicitNext) return nextPath;
-    if (role === 'admin') return '/admin';
-    if (role === 'veterinarian') return '/painel/veterinario';
-    if (role === 'partner') return '/painel/parceiro';
-    return '/agendamento';
-  }
+  const startingPortal = resolveInitialPortal(initialProfileTab);
+  const startingMode: AuthMode =
+    initialMode === 'signup' && PORTAL_CONFIG[startingPortal].allowSignup
+      ? 'signup'
+      : initialMode === 'reset'
+        ? 'reset'
+        : 'login';
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [portal, setPortal] = useState<ProfilePortal>(startingPortal);
+  const [mode, setMode] = useState<AuthMode>(startingMode);
+
+  // Campos comuns
   const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
   const [emailInput, setEmailInput] = useState(initialEmail.trim());
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Campos adicionais de Veterinário e Parceiro no cadastro
+  const [orgName, setOrgName] = useState('');
+  const [documentId, setDocumentId] = useState('');
+  const [crmvRegion, setCrmvRegion] = useState('SP');
+  const [specialty, setSpecialty] = useState('');
+  const [partnerCity, setPartnerCity] = useState('');
+  const [partnerState, setPartnerState] = useState('SP');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -89,6 +208,16 @@ export function LoginForm({
     role: string;
   } | null>(null);
 
+  const portalInfo = PORTAL_CONFIG[portal];
+
+  function getLandingPathByRole(role?: string | null): string {
+    if (hasExplicitNext) return nextPath;
+    if (role === 'admin') return '/admin';
+    if (role === 'veterinarian') return '/painel/veterinario';
+    if (role === 'partner') return '/painel/parceiro';
+    return '/agendamento';
+  }
+
   useEffect(() => {
     if (emailCooldownSeconds <= 0) return;
     const timer = window.setInterval(() => {
@@ -115,7 +244,18 @@ export function LoginForm({
     };
   }, [isConfigured, initialErrorCode]);
 
+  function selectPortal(nextPortal: ProfilePortal) {
+    setPortal(nextPortal);
+    setMessage('');
+    setErrorMessage('');
+    setShowResendConfirmation(false);
+    if (nextPortal === 'admin' && mode === 'signup') {
+      setMode('login');
+    }
+  }
+
   function switchMode(nextMode: AuthMode) {
+    if (portal === 'admin' && nextMode === 'signup') return;
     setMode(nextMode);
     setPassword('');
     setShowPassword(false);
@@ -141,7 +281,9 @@ export function LoginForm({
     try {
       await reenviarConfirmacaoEmail(
         parsedEmail.data.email,
-        `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+          portal === 'veterinarian' || portal === 'partner' ? '/perfil' : nextPath,
+        )}`,
       );
       setEmailCooldownSeconds(60);
       setMessage(
@@ -187,6 +329,13 @@ export function LoginForm({
         return;
       }
     } else if (mode === 'signup') {
+      if (portal === 'admin') {
+        setErrorMessage(
+          'Contas de Administrador Master não podem ser criadas pelo cadastro público.',
+        );
+        return;
+      }
+
       const parsed = signUpSchema.safeParse({
         email,
         password,
@@ -197,6 +346,31 @@ export function LoginForm({
           parsed.error.issues[0]?.message ?? 'Confira os dados do cadastro.',
         );
         return;
+      }
+
+      if (portal === 'veterinarian' || portal === 'partner') {
+        const parsedApp = strictRoleApplicationSchema.safeParse({
+          requested_role: portal,
+          organization_name: orgName.trim(),
+          document_id: documentId.trim(),
+          registration_region:
+            portal === 'veterinarian' ? crmvRegion.trim().toUpperCase() : null,
+          specialty:
+            portal === 'veterinarian' ? specialty.trim() || null : null,
+          city: portal === 'partner' ? partnerCity.trim() || null : null,
+          state:
+            portal === 'partner' && partnerState.trim()
+              ? partnerState.trim().toUpperCase()
+              : null,
+          avatar_path: null,
+        });
+        if (!parsedApp.success) {
+          setErrorMessage(
+            parsedApp.error.issues[0]?.message ??
+              'Confira os dados obrigatórios do credenciamento.',
+          );
+          return;
+        }
       }
     } else {
       const parsed = loginSchema.safeParse({ email, password });
@@ -225,25 +399,70 @@ export function LoginForm({
       }
 
       if (mode === 'signup') {
+        const pendingApplication =
+          portal === 'veterinarian' || portal === 'partner'
+            ? {
+                requested_role: portal,
+                organization_name: orgName.trim(),
+                document_id: documentId.trim(),
+                registration_region:
+                  portal === 'veterinarian'
+                    ? crmvRegion.trim().toUpperCase()
+                    : null,
+                specialty:
+                  portal === 'veterinarian' ? specialty.trim() || null : null,
+                city: portal === 'partner' ? partnerCity.trim() || null : null,
+                state:
+                  portal === 'partner' && partnerState.trim()
+                    ? partnerState.trim().toUpperCase()
+                    : null,
+                avatar_path: null,
+              }
+            : null;
+
+        const callbackTarget = pendingApplication ? '/perfil' : nextPath;
         const data = await cadastrarUsuario({
           email,
           password,
           displayName: cleanName,
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackTarget)}`,
+          metadata: {
+            phone: phone.trim() || null,
+            pending_role_application: pendingApplication,
+          },
         });
 
-        if (
+        const hasConfirmedSession = Boolean(
           data.session &&
-          (data.user?.email_confirmed_at || data.user?.confirmed_at)
-        ) {
+            (data.user?.email_confirmed_at || data.user?.confirmed_at),
+        );
+
+        if (hasConfirmedSession) {
+          if (phone.trim()) {
+            await atualizarPerfilAtual({
+              display_name: cleanName,
+              phone: phone.trim(),
+            }).catch(() => null);
+          }
+
+          if (pendingApplication) {
+            await enviarSolicitacaoPerfil(pendingApplication).catch(() => null);
+            router.replace('/perfil?application=submitted');
+            router.refresh();
+            return;
+          }
+
           router.replace(nextPath);
           router.refresh();
           return;
         }
+
         setShowResendConfirmation(true);
         setEmailCooldownSeconds(60);
         setMessage(
-          'Conta criada! Abra o link enviado para o seu e-mail (confira também Spam/Promoções) para confirmar o cadastro e entrar.',
+          pendingApplication
+            ? 'Conta criada! Confirme seu e-mail pelo link enviado (verifique Spam/Promoções). Assim que confirmar, sua solicitação de credenciamento será enviada automaticamente ao Administrador Master.'
+            : 'Conta de Tutor criada! Abra o link enviado para o seu e-mail (confira também Spam/Promoções) para confirmar o cadastro e entrar.',
         );
         return;
       }
@@ -254,6 +473,16 @@ export function LoginForm({
         consultarBiometriaFacial().catch(() => null),
         buscarPerfilAtual().catch(() => null),
       ]);
+
+      // Aba Admin é exclusiva do Administrador Master
+      if (portal === 'admin' && currentProfile?.role !== 'admin') {
+        await sairDaConta().catch(() => null);
+        setErrorMessage(
+          'Esta conta não possui permissão de Administrador Master. Selecione a aba do seu perfil (Tutor, Veterinário ou Parceiro) para entrar.',
+        );
+        return;
+      }
+
       const targetPath = getLandingPathByRole(currentProfile?.role);
 
       if (bioStatus?.schemaReady && bioStatus.enrolled) {
@@ -287,7 +516,7 @@ export function LoginForm({
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#f6faff] px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
         <div className="flex items-center justify-between gap-2">
           <Link className="text-sm font-bold text-[#087a68] hover:underline" href="/">
             ← Voltar ao DrVet
@@ -298,17 +527,62 @@ export function LoginForm({
           </span>
         </div>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-[#087a68]">
-          {biometricStep === 'verify' ? 'Biometria Facial' : 'Área Autenticada'}
+        {/* Divisão por perfil: Tutor, Veterinário, Parceiro e Admin Master */}
+        {biometricStep === 'none' && (
+          <div className="mt-5">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              Selecione o tipo de acesso
+            </p>
+            <div
+              aria-label="Selecionar perfil de acesso"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+              role="tablist"
+            >
+              {(
+                [
+                  { id: 'tutor', label: 'Tutor', icon: PawPrint },
+                  { id: 'veterinarian', label: 'Veterinário', icon: Stethoscope },
+                  { id: 'partner', label: 'Parceiro', icon: Store },
+                  { id: 'admin', label: 'Admin', icon: HeartHandshake },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const active = portal === item.id;
+                return (
+                  <button
+                    aria-selected={active}
+                    className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-bold transition ${
+                      active
+                        ? item.id === 'admin'
+                          ? 'border-[#153b50] bg-[#153b50] text-white shadow-sm'
+                          : 'border-[#087a68] bg-[#087a68] text-white shadow-sm'
+                        : 'border-slate-200 bg-[#f6faff] text-slate-700 hover:border-[#087a68]/40 hover:bg-white'
+                    }`}
+                    key={item.id}
+                    onClick={() => selectPortal(item.id)}
+                    role="tab"
+                    type="button"
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#087a68]">
+          {biometricStep === 'verify' ? 'Biometria Facial' : portalInfo.badge}
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold text-[#153b50]">
+        <h1 className="mt-1.5 text-2xl font-extrabold text-[#153b50] sm:text-3xl">
           {biometricStep === 'verify'
             ? 'Validar biometria facial'
             : mode === 'reset'
               ? 'Recuperar senha'
               : mode === 'signup'
-                ? 'Criar conta'
-                : 'Entrar no DrVet'}
+                ? portalInfo.signupTitle
+                : portalInfo.loginTitle}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
           {biometricStep === 'verify'
@@ -316,8 +590,8 @@ export function LoginForm({
             : mode === 'reset'
               ? 'Informe o e-mail da sua conta para receber o link de redefinição de senha.'
               : mode === 'signup'
-                ? 'Crie sua conta de tutor para cadastrar seus pets, agendar teleconsultas e acompanhar vacinas e receitas.'
-                : 'Acesse agendamentos, prontuários, carteira de vacinas, receitas e teleconsultas.'}
+                ? portalInfo.signupSubtitle
+                : portalInfo.loginSubtitle}
         </p>
 
         {!isConfigured && (
@@ -395,10 +669,11 @@ export function LoginForm({
           </div>
         ) : (
           <>
-            {mode !== 'reset' && (
+            {/* Admin Master NÃO possui aba de cadastro — somente Entrar e Esqueci minha senha */}
+            {mode !== 'reset' && portalInfo.allowSignup && (
               <div
                 aria-label="Modo de acesso"
-                className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-[#ebf5ff] p-1"
+                className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[#ebf5ff] p-1"
                 role="tablist"
               >
                 <button
@@ -425,27 +700,169 @@ export function LoginForm({
                   role="tab"
                   type="button"
                 >
-                  Criar conta
+                  Criar conta ({portalInfo.label})
                 </button>
               </div>
             )}
 
             <form className="mt-5 grid gap-4" noValidate onSubmit={handleSubmit}>
-              {mode === 'signup' && (
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Nome completo
-                  <input
-                    autoComplete="name"
-                    className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
-                    disabled={!isConfigured || isSubmitting}
-                    maxLength={120}
-                    name="displayName"
-                    onChange={(event) => setDisplayName(event.target.value)}
-                    placeholder="Seu nome completo"
-                    required
-                    value={displayName}
-                  />
-                </label>
+              {mode === 'signup' && portalInfo.allowSignup && (
+                <>
+                  <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                    {portal === 'partner'
+                      ? 'Nome completo do responsável'
+                      : 'Nome completo'}
+                    <input
+                      autoComplete="name"
+                      className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                      disabled={!isConfigured || isSubmitting}
+                      maxLength={120}
+                      name="displayName"
+                      onChange={(event) => setDisplayName(event.target.value)}
+                      placeholder="Seu nome completo"
+                      required
+                      value={displayName}
+                    />
+                  </label>
+
+                  {portal === 'tutor' && (
+                    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                      Telefone / WhatsApp (opcional)
+                      <input
+                        autoComplete="tel"
+                        className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                        disabled={!isConfigured || isSubmitting}
+                        maxLength={32}
+                        name="phone"
+                        onChange={(event) => setPhone(event.target.value)}
+                        placeholder="(11) 99999-9999"
+                        type="tel"
+                        value={phone}
+                      />
+                    </label>
+                  )}
+
+                  {portal === 'veterinarian' && (
+                    <div className="grid gap-3 rounded-2xl border border-emerald-200/80 bg-[#f6faff] p-4 sm:grid-cols-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-[#087a68] sm:col-span-2">
+                        Dados profissionais (CRMV)
+                      </p>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+                        Nome da clínica ou consultório
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={120}
+                          name="orgName"
+                          onChange={(e) => setOrgName(e.target.value)}
+                          placeholder="Ex.: Consultório Vet Central"
+                          required
+                          value={orgName}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                        Número do CRMV
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={32}
+                          name="documentId"
+                          onChange={(e) => setDocumentId(e.target.value)}
+                          placeholder="Ex.: 42189"
+                          required
+                          value={documentId}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                        UF do CRMV
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm uppercase text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={2}
+                          name="crmvRegion"
+                          onChange={(e) =>
+                            setCrmvRegion(e.target.value.toUpperCase())
+                          }
+                          placeholder="SP"
+                          required
+                          value={crmvRegion}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+                        Especialidade principal (opcional)
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={120}
+                          name="specialty"
+                          onChange={(e) => setSpecialty(e.target.value)}
+                          placeholder="Ex.: Clínica Geral, Dermatologia, Felinos"
+                          value={specialty}
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {portal === 'partner' && (
+                    <div className="grid gap-3 rounded-2xl border border-sky-200 bg-[#f6faff] p-4 sm:grid-cols-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-[#153b50] sm:col-span-2">
+                        Dados do Pet Shop ou Farmácia
+                      </p>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+                        Nome fantasia da loja
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={120}
+                          name="orgName"
+                          onChange={(e) => setOrgName(e.target.value)}
+                          placeholder="Ex.: Pet Shop Amigos da Vila"
+                          required
+                          value={orgName}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+                        CNPJ
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={32}
+                          name="documentId"
+                          onChange={(e) => setDocumentId(e.target.value)}
+                          placeholder="00.000.000/0001-00"
+                          required
+                          value={documentId}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                        Cidade
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={80}
+                          name="partnerCity"
+                          onChange={(e) => setPartnerCity(e.target.value)}
+                          placeholder="São Paulo"
+                          value={partnerCity}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                        UF
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm uppercase text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={2}
+                          name="partnerState"
+                          onChange={(e) =>
+                            setPartnerState(e.target.value.toUpperCase())
+                          }
+                          placeholder="SP"
+                          value={partnerState}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </>
               )}
 
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
@@ -456,7 +873,9 @@ export function LoginForm({
                   disabled={!isConfigured || isSubmitting}
                   name="email"
                   onChange={(event) => setEmailInput(event.target.value)}
-                  placeholder="voce@email.com"
+                  placeholder={
+                    portal === 'admin' ? 'admin@seudominio.com' : 'voce@email.com'
+                  }
                   required
                   type="email"
                   value={emailInput}
@@ -532,7 +951,11 @@ export function LoginForm({
               )}
 
               <button
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#087a68] px-5 font-bold text-white transition hover:bg-[#066355] disabled:cursor-not-allowed disabled:opacity-60"
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  portal === 'admin'
+                    ? 'bg-[#153b50] hover:bg-[#0d2a3a]'
+                    : 'bg-[#087a68] hover:bg-[#066355]'
+                }`}
                 disabled={
                   !isConfigured ||
                   isSubmitting ||
@@ -548,8 +971,8 @@ export function LoginForm({
                       ? `Aguarde ${emailCooldownSeconds}s para enviar novamente`
                       : 'Enviar instruções'
                     : mode === 'signup'
-                      ? 'Criar conta'
-                      : 'Entrar'}
+                      ? portalInfo.signupButton
+                      : portalInfo.loginButton}
               </button>
             </form>
 
