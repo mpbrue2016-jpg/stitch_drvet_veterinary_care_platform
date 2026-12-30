@@ -34,7 +34,7 @@ export default function LoginPage() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const configured = isSupabaseConfigured();
-    setNeedsSetup(searchParams.get('setup') === 'required' || !configured);
+    setNeedsSetup(!configured);
     setNextPath(sanitizeNextPath(searchParams.get('next'), '/agendamento'));
 
     const emailParam = searchParams.get('email');
@@ -222,22 +222,14 @@ export default function LoginPage() {
         </p>
 
         {needsSetup && (
-          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-            Supabase ainda não configurado neste ambiente (falta definir{' '}
-            <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code> e{' '}
-            <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> no{' '}
-            <code className="font-mono text-xs">.env.local</code>). Enquanto isso, acesse as
-            rotas públicas{' '}
+          <div
+            className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+            role="status"
+          >
+            O acesso à conta está temporariamente indisponível neste ambiente. Tente novamente em
+            instantes ou volte para a{' '}
             <Link className="font-bold underline" href="/">
-              Home
-            </Link>
-            ,{' '}
-            <Link className="font-bold underline" href="/cadastro">
-              Cadastro QR
-            </Link>{' '}
-            ou{' '}
-            <Link className="font-bold underline" href="/apresentacao">
-              Apresentação
+              página inicial
             </Link>
             .
           </div>

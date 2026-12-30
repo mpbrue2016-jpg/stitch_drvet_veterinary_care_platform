@@ -64,6 +64,10 @@ import {
   validateSafeExternalUrl,
 } from '../src/lib/security/ssrf';
 import {
+  getSupabasePublicConfig,
+  isSupabaseConfigured,
+} from '../src/lib/supabase/config';
+import {
   canActorSignConsent,
   evaluateRecordingReadiness,
   TELECONSULTATION_RECORDING_POLICY,
@@ -1879,6 +1883,40 @@ test('parseMercadoPagoWebhookPayload parses official MP payment notifications an
   const mpEntry = mpReadinessWithAlias.find((g) => g.provider === 'mercado_pago');
   assert.equal(mpEntry?.configured, true);
   assert.equal(mpEntry?.webhookVerificationReady, true);
+});
+
+test('isSupabaseConfigured and getSupabasePublicConfig fall back cleanly when one key is an empty string', () => {
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevPub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const prevAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co/';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-value';
+
+    assert.equal(isSupabaseConfigured(), true);
+    assert.deepEqual(getSupabasePublicConfig(), {
+      url: 'https://example.supabase.co',
+      key: 'anon-key-value',
+    });
+
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
+    assert.equal(isSupabaseConfigured(), true);
+    assert.equal(getSupabasePublicConfig().key, 'sb_publishable_test');
+
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '   ';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
+    assert.equal(isSupabaseConfigured(), false);
+  } finally {
+    if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+    if (prevPub === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevPub;
+    if (prevAnon === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAnon;
+  }
 });
 
 

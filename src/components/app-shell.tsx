@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <p className="mt-1">
               {isSupabaseConfigured()
                 ? 'Menus e permissões ajustados automaticamente conforme o seu perfil.'
-                : 'Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY nas variáveis de ambiente.'}
+                : 'Serviço temporariamente indisponível neste ambiente.'}
             </p>
           </div>
         </aside>
