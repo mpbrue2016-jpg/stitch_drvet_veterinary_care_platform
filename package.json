@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "rm -rf /tmp/drvet-tests && npx tsc -p tsconfig.test.json && NODE_PATH=\"$PWD/node_modules\" node --test /tmp/drvet-tests/tests/*.test.js"
+    "test": "node scripts/run-tests.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

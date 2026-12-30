@@ -171,7 +171,7 @@ export function PageHeader({
 export function DemoNotice() {
   return (
     <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      Ambiente de demonstração — não há dados reais carregados. Ações que exigem serviços estão desativadas.
+      Serviço de banco de dados não configurado neste ambiente. Configure as variáveis do Supabase para habilitar leitura e gravação.
     </p>
   );
 }

@@ -153,6 +153,14 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     stitchScope: 'Agenda Semanal Individual (/agenda), Fila Clínica (/painel/veterinario) & Comunicados (/notificacoes)',
     tables: ['notifications', 'professional_availability', 'appointments'],
   },
+  {
+    order: 18,
+    filename: '20261127000100_production_hardening_storage_biometrics_lgpd.sql',
+    title: 'Hardening de Storage (UPDATE/upsert) & Proteção LGPD da Biometria Facial',
+    stitchScope: 'Storage privado (exam-reports, clinical-attachments, pet-avatars) & Biometria LGPD',
+    tables: ['facial_biometrics', 'facial_biometric_verifications'],
+    buckets: ['exam-reports', 'clinical-attachments', 'pet-avatars'],
+  },
 ];
 
 export const DRVET_ALL_TABLES: string[] = Array.from(

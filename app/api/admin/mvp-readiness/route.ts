@@ -62,6 +62,12 @@ export async function GET(request: NextRequest) {
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() &&
       process.env.VAPID_PRIVATE_KEY?.trim(),
   );
+  const emailConfigured = Boolean(
+    process.env.RESEND_API_KEY?.trim() && process.env.RESEND_FROM_EMAIL?.trim(),
+  );
+  const cronSecretConfigured = Boolean(
+    process.env.CRON_SECRET?.trim() || process.env.REMINDER_CRON_SECRET?.trim(),
+  );
 
   const [auditRes, webhookRes, outboxRes] = await Promise.all([
     supabase
@@ -102,6 +108,8 @@ export async function GET(request: NextRequest) {
       gateways,
       channels: {
         webPushConfigured: pushConfigured,
+        emailProviderConfigured: emailConfigured,
+        cronSecretConfigured,
         recordingPolicy: TELECONSULTATION_RECORDING_POLICY,
         recordingBucketProvisioned: false,
         digitalSignature: evaluateDigitalSignatureReadiness(),

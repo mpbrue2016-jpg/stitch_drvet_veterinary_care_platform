@@ -21,12 +21,12 @@ import { listarPlanosClube } from '@/services/subscriptions.service';
 import type { PublicVeterinarian, SubscriptionPlan } from '@/types/entities';
 
 interface Specialist {
+  userId: string;
+  openSlots: number;
   name: string;
   crmv: string;
   statusLabel: string;
   isOnline: boolean;
-  rating: string;
-  reviews: number;
   tags: Array<{ label: string; tone: string }>;
   bio: string;
   priceLabel: string;
@@ -37,150 +37,24 @@ interface Specialist {
   borderTone: string;
 }
 
-const specialists: Specialist[] = [
+const platformHighlights = [
   {
-    name: 'Dra. Juliana Mendes',
-    crmv: 'CRMV-SP 42.189 • Clínica Geral',
-    statusLabel: 'Plantão Online Agora',
-    isOnline: true,
-    rating: '4.9',
-    reviews: 342,
-    tags: [
-      { label: 'Pronto Atendimento', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Cães e Gatos', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Triagem Aguda', tone: 'bg-blue-50 text-blue-700' },
-    ],
-    bio: 'Especialista em pronto socorro e diagnósticos rápidos de vômitos, tosse, indisposição e ingestão acidental.',
-    priceLabel: 'Consulta Online',
-    price: 'R$ 89,90',
-    ctaLabel: 'Consultar Agora',
-    ctaPrimary: true,
-    avatarSrc: '/home/vet-juliana.webp',
-    borderTone: 'border-emerald-400',
+    tag: 'Histórico Clínico Integrado',
+    title: 'Prontuário SOAP, Vacinas e Exames em um só lugar',
+    description:
+      'Cada atendimento gera prontuário estruturado com sinais vitais, carteira digital de vacinação e pedidos de exames com laudos protegidos em armazenamento privado.',
   },
   {
-    name: 'Dr. Ricardo Antunes',
-    crmv: 'CRMV-RJ 28.940 • Dermatologia',
-    statusLabel: 'Próximo às 14:30',
-    isOnline: false,
-    rating: '5.0',
-    reviews: 518,
-    tags: [
-      { label: 'Dermatite Atópica', tone: 'bg-amber-50 text-amber-800' },
-      { label: 'Alergias & Coceira', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Otites Crônicas', tone: 'bg-slate-100 text-slate-700' },
-    ],
-    bio: 'Mestre em Dermatologia Comparada pela USP. Diagnóstico de infecções fúngicas, queda de pelo e citologia prévia.',
-    priceLabel: 'Especialidade',
-    price: 'R$ 139,00',
-    ctaLabel: 'Ver Agenda',
-    ctaPrimary: false,
-    avatarSrc: '/home/vet-ricardo.webp',
-    borderTone: 'border-blue-400',
+    tag: 'Autenticidade Pública',
+    title: 'Receitas digitais verificáveis por QR Code e SHA-256',
+    description:
+      'Prescrições emitidas pela plataforma recebem código único e QR Code conferível em /receitas/verificar por tutores, clínicas e farmácias parceiras.',
   },
   {
-    name: 'Dra. Letícia Carvalho',
-    crmv: 'CRMV-MG 31.752 • Medicina Felina',
-    statusLabel: 'Online Agora',
-    isOnline: true,
-    rating: '4.9',
-    reviews: 274,
-    tags: [
-      { label: 'Cat Friendly Certified', tone: 'bg-purple-50 text-purple-800' },
-      { label: 'Renal Felino', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'FIV / FeLV', tone: 'bg-slate-100 text-slate-700' },
-    ],
-    bio: 'Atendimento sem estresse para gatos que odeiam sair de casa. Manejo comportamental e doenças do trato urinário.',
-    priceLabel: 'Especialidade Felina',
-    price: 'R$ 139,00',
-    ctaLabel: 'Consultar Agora',
-    ctaPrimary: true,
-    avatarSrc: '/home/vet-leticia.webp',
-    borderTone: 'border-purple-400',
-  },
-  {
-    name: 'Dr. Marcos Vinicius',
-    crmv: 'CRMV-PR 19.804 • Nutrologia Animal',
-    statusLabel: 'Próximo às 16:00',
-    isOnline: false,
-    rating: '4.9',
-    reviews: 195,
-    tags: [
-      { label: 'Alimentação Natural', tone: 'bg-green-50 text-green-800' },
-      { label: 'Controle de Peso', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Suplementação', tone: 'bg-slate-100 text-slate-700' },
-    ],
-    bio: 'Prescrição de dietas personalizadas para pets obesos, com sensibilidade alimentar ou idosos com cardiopatia.',
-    priceLabel: 'Consulta Nutrológica',
-    price: 'R$ 159,00',
-    ctaLabel: 'Ver Agenda',
-    ctaPrimary: false,
-    avatarSrc: '/home/vet-marcos.webp',
-    borderTone: 'border-emerald-400',
-  },
-  {
-    name: 'Dra. Beatriz Fontana',
-    crmv: 'CRMV-RS 22.451 • Cardiologia',
-    statusLabel: 'Online Agora',
-    isOnline: true,
-    rating: '5.0',
-    reviews: 403,
-    tags: [
-      { label: 'Tosse Cardíaca', tone: 'bg-rose-50 text-rose-800' },
-      { label: 'Pets Idosos', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Ajuste de Doses', tone: 'bg-slate-100 text-slate-700' },
-    ],
-    bio: 'Monitoramento de sopros, arritmias e orientação imediata para animais que cansam rápido em passeios.',
-    priceLabel: 'Consulta Cardiológica',
-    price: 'R$ 165,00',
-    ctaLabel: 'Consultar Agora',
-    ctaPrimary: true,
-    avatarSrc: '/home/vet-beatriz.webp',
-    borderTone: 'border-rose-400',
-  },
-  {
-    name: 'Dr. Fernando Neves',
-    crmv: 'CRMV-SC 14.309 • Comportamento',
-    statusLabel: 'Hoje às 17:30',
-    isOnline: false,
-    rating: '4.8',
-    reviews: 182,
-    tags: [
-      { label: 'Ansiedade Separação', tone: 'bg-indigo-50 text-indigo-800' },
-      { label: 'Medo de Barulhos', tone: 'bg-slate-100 text-slate-700' },
-      { label: 'Agressividade Leve', tone: 'bg-slate-100 text-slate-700' },
-    ],
-    bio: 'Terapia comportamental positiva com análise do ambiente residencial em vídeo para resolução de hábitos destrutivos.',
-    priceLabel: 'Consulta Comportamental',
-    price: 'R$ 149,00',
-    ctaLabel: 'Ver Agenda',
-    ctaPrimary: false,
-    avatarSrc: '/home/vet-fernando.webp',
-    borderTone: 'border-indigo-400',
-  },
-];
-
-const testimonials = [
-  {
-    quote:
-      '"Meu cachorro Pipoca começou a tossir e se engasgar tarde da noite de domingo. Em menos de 7 minutos eu estava em chamada com a Dra. Mariana. Ela me acalmou, identificou o quadro alérgico e mandou a receita pro meu celular. Salvou nossa noite!"',
-    author: 'Rodrigo F. & Pipoca (Spitz)',
-    location: 'São Paulo, SP • Atendimento Plantão',
-    avatarSrc: '/home/tutor-rodrigo.webp',
-  },
-  {
-    quote:
-      '"Levar minha gata Mia ao veterinário sempre foi um trauma gigante: ela hiperventilava no carro. A teleconsulta da DrVets foi a melhor descoberta. O veterinário observou ela calma no sofá e resolveu o problema de pele com extrema delicadeza."',
-    author: 'Beatriz M. & Mia (Persa)',
-    location: 'Curitiba, PR • Medicina Felina',
-    avatarSrc: '/home/tutor-beatriz.webp',
-  },
-  {
-    quote:
-      '"Sou médico humano e sei avaliar seriedade clínica. A plataforma DrVets é impecável: anamnese aprofundada, prontuário detalhado e prescrição digital aceita sem nenhum questionamento na drogaria."',
-    author: 'Dr. Gustavo A. & Bob (Golden)',
-    location: 'Belo Horizonte, MG • Nutrologia',
-    avatarSrc: '/home/tutor-gustavo.webp',
+    tag: 'Conformidade LGPD & CFMV',
+    title: 'Consentimento bilateral e controle de acesso por perfil',
+    description:
+      'Dados clínicos protegidos por Row-Level Security (RLS), consentimento explícito em teleconsulta e permissões separadas para tutor, veterinário, parceiro e administrador.',
   },
 ];
 
@@ -232,49 +106,43 @@ export function HomeLanding() {
     };
   }, []);
 
-  const mappedLiveSpecialists: Array<Specialist & { userId?: string; openSlots?: number }> =
-    liveVets.map((vet, index) => ({
-      userId: vet.user_id,
-      openSlots: vet.open_slots_count,
-      name: vet.display_name || 'Médico Veterinário',
-      crmv: `CRMV-${vet.registration_region} ${vet.registration_number} • ${vet.specialty || 'Clínica Geral'}`,
-      statusLabel: vet.is_online_now
-        ? 'Plantão Online Agora'
-        : vet.open_slots_count > 0
-          ? `${vet.open_slots_count} horário(s) publicado(s)`
-          : 'Sob agendamento',
-      isOnline: Boolean(vet.is_online_now),
-      rating: '5.0',
-      reviews: Math.max(vet.open_slots_count, 1),
-      tags: [
-        {
-          label: vet.specialty || 'Clínica Geral',
-          tone: 'bg-blue-50 text-blue-700',
-        },
-        {
-          label: vet.organization_name,
-          tone: 'bg-slate-100 text-slate-700',
-        },
-      ],
-      bio:
-        vet.bio ||
-        'Médico-veterinário credenciado na plataforma DrVets com prontuário SOAP e prescrição digital.',
-      priceLabel: 'Consulta Online',
-      price: brl.format((vet.consultation_fee_cents || 18000) / 100),
-      ctaLabel: vet.is_online_now ? 'Consultar Agora' : 'Ver Agenda',
-      ctaPrimary: Boolean(vet.is_online_now),
-      avatarSrc:
-        obterUrlPublicaStorage('vet-avatars', vet.avatar_path) ??
-        avatarPool[index % avatarPool.length],
-      borderTone: vet.is_online_now ? 'border-emerald-400' : 'border-blue-400',
-    }));
-
-  const activeCatalog: Array<Specialist & { userId?: string; openSlots?: number }> =
-    mappedLiveSpecialists.length > 0 ? mappedLiveSpecialists : specialists;
+  const mappedLiveSpecialists: Specialist[] = liveVets.map((vet, index) => ({
+    userId: vet.user_id,
+    openSlots: vet.open_slots_count,
+    name: vet.display_name || 'Médico Veterinário',
+    crmv: `CRMV-${vet.registration_region} ${vet.registration_number} • ${vet.specialty || 'Clínica Geral'}`,
+    statusLabel: vet.is_online_now
+      ? 'Disponível Agora'
+      : vet.open_slots_count > 0
+        ? `${vet.open_slots_count} horário(s) publicado(s)`
+        : 'Sob agendamento',
+    isOnline: Boolean(vet.is_online_now),
+    tags: [
+      {
+        label: vet.specialty || 'Clínica Geral',
+        tone: 'bg-blue-50 text-blue-700',
+      },
+      {
+        label: vet.organization_name,
+        tone: 'bg-slate-100 text-slate-700',
+      },
+    ],
+    bio:
+      vet.bio ||
+      'Médico-veterinário credenciado na plataforma DrVets com prontuário SOAP e prescrição digital.',
+    priceLabel: 'Consulta Online',
+    price: brl.format((vet.consultation_fee_cents || 18000) / 100),
+    ctaLabel: vet.is_online_now ? 'Agendar Agora' : 'Ver Agenda',
+    ctaPrimary: Boolean(vet.is_online_now),
+    avatarSrc:
+      obterUrlPublicaStorage('vet-avatars', vet.avatar_path) ??
+      avatarPool[index % avatarPool.length],
+    borderTone: vet.is_online_now ? 'border-emerald-400' : 'border-blue-400',
+  }));
 
   const visibleSpecialists = filterOnlineOnly
-    ? activeCatalog.filter((doc) => doc.isOnline || (doc.openSlots ?? 0) > 0)
-    : activeCatalog;
+    ? mappedLiveSpecialists.filter((doc) => doc.isOnline || doc.openSlots > 0)
+    : mappedLiveSpecialists;
 
   const totalOpenSlots = liveVets.reduce((acc, v) => acc + (v.open_slots_count || 0), 0);
   const onlineVetsCount = liveVets.filter((v) => v.is_online_now).length;
@@ -410,7 +278,7 @@ export function HomeLanding() {
                       ✓
                     </span>
                     <span className="font-bold tracking-wide">
-                      Profissionais com CRMV verificado
+                      CRMV conferido no credenciamento
                     </span>
                   </div>
                   <span className="hidden text-xs text-slate-500 sm:inline">
@@ -449,12 +317,12 @@ export function HomeLanding() {
 
                 <div className="absolute -bottom-4 left-4 flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-lg">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-extrabold text-emerald-700">
-                    ★ 5.0
+                    CFMV
                   </div>
                   <div className="text-xs">
-                    <p className="font-bold text-slate-800">Dra. Camila &amp; Theo</p>
+                    <p className="font-bold text-slate-800">Teleconsulta Estruturada</p>
                     <p className="text-[11px] text-slate-500">
-                      &ldquo;Consulta remota rápida e precisa!&rdquo;
+                      Prontuário SOAP e receita com QR Code
                     </p>
                   </div>
                 </div>
@@ -634,7 +502,7 @@ export function HomeLanding() {
                 num: '01',
                 bg: 'bg-blue-100 text-[#0B68C2]',
                 title: 'Escolha o Especialista',
-                text: 'Selecione por especialidade médica ou acione direto o plantão 24h para atendimento imediato.',
+                text: 'Selecione por especialidade médica e escolha um horário publicado diretamente na agenda do profissional.',
                 footer: 'Triagem prévia inclusa →',
                 footerTone: 'text-[#0B68C2]',
               },
@@ -642,16 +510,16 @@ export function HomeLanding() {
                 num: '02',
                 bg: 'bg-emerald-100 text-[#13A88A]',
                 title: 'Vídeo HD Seguro',
-                text: 'Conecte-se pelo celular ou notebook em sala criptografada. Mostre o comportamento, lesões e sinais do pet.',
+                text: 'Conecte-se pelo celular ou notebook em sala de vídeo com chat em tempo real. Mostre o comportamento e sinais do pet.',
                 footer: 'Sem precisar instalar apps →',
                 footerTone: 'text-[#13A88A]',
               },
               {
                 num: '03',
                 bg: 'bg-cyan-100 text-[#25C5DC]',
-                title: 'Prescrição ICP-Brasil',
-                text: 'Receba receitas digitais certificadas por WhatsApp e e-mail com QR Code aceito em farmácias de todo o Brasil.',
-                footer: 'Assinatura digital válida →',
+                title: 'Receita com QR Code',
+                text: 'Receba prescrições digitais estruturadas com código verificador público e integridade SHA-256 conferível online.',
+                footer: 'Validação pública por QR →',
                 footerTone: 'text-teal-600',
               },
               {
@@ -695,7 +563,7 @@ export function HomeLanding() {
                 Veterinários Disponíveis para Consulta
               </h2>
               <p className="mt-1 text-base text-slate-600">
-                Médicos-veterinários com CRMV ativo, avaliações reais e atendimento humanizado
+                Médicos-veterinários com registro CRMV conferido pela equipe e horários reais publicados
               </p>
             </div>
             <div className="mt-4 flex items-center gap-3 md:mt-0">
@@ -717,83 +585,115 @@ export function HomeLanding() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visibleSpecialists.map((doc) => (
-              <div
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-xl"
-                key={doc.name}
-              >
-                <div>
-                  <div className="mb-4 flex items-start gap-4">
-                    <div className="relative">
-                      <Image
-                        alt={doc.name}
-                        className={`h-16 w-16 rounded-2xl border-2 object-cover shadow-sm ${doc.borderTone}`}
-                        height={140}
-                        quality={95}
-                        referrerPolicy="no-referrer"
-                        sizes="128px"
-                        src={doc.avatarSrc}
-                        width={256}
-                      />
-                      <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${doc.isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}
-                        >
-                          {doc.statusLabel}
-                        </span>
-                        <span className="flex items-center gap-0.5 text-xs font-extrabold text-amber-500">
-                          ★ {doc.rating}{' '}
-                          <span className="text-[10px] font-normal text-slate-400">
-                            ({doc.reviews})
-                          </span>
-                        </span>
-                      </div>
-                      <h3 className="mt-1 text-base font-bold text-[#153B50] transition group-hover:text-[#0B68C2]">
-                        {doc.name}
-                      </h3>
-                      <p className="text-xs text-slate-500">{doc.crmv}</p>
-                    </div>
-                  </div>
-                  <div className="mb-3 flex flex-wrap gap-1.5">
-                    {doc.tags.map((tag) => (
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${tag.tone}`}
-                        key={tag.label}
-                      >
-                        {tag.label}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">{doc.bio}</p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <div>
-                    <span className="block text-[11px] text-slate-400">{doc.priceLabel}</span>
-                    <span className="text-lg font-extrabold text-[#153B50]">{doc.price}</span>
-                  </div>
-                  <Link
-                    className={
-                      doc.ctaPrimary
-                        ? 'rounded-xl bg-[linear-gradient(92deg,#0A63BA_0%,#0690B4_45%,#0EB485_100%)] px-4 py-2.5 text-xs font-bold text-white shadow transition hover:opacity-95'
-                        : 'rounded-xl bg-[#F0F8FB] px-4 py-2.5 text-xs font-bold text-[#0B68C2] transition hover:bg-[#0B68C2] hover:text-white'
-                    }
-                    href={
-                      doc.userId
-                        ? `/agendamento/edit?vet=${encodeURIComponent(doc.userId)}`
-                        : '/agendamento/edit'
-                    }
+          {!catalogLoaded ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+              Carregando profissionais credenciados...
+            </div>
+          ) : visibleSpecialists.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+              <p className="text-base font-bold text-[#153B50]">
+                {filterOnlineOnly
+                  ? 'Nenhum veterinário com disponibilidade imediata neste filtro.'
+                  : 'Nenhum médico-veterinário disponível com agenda aberta no momento.'}
+              </p>
+              <p className="mt-2 text-sm text-slate-600">
+                Os cards desta seção exibem exclusivamente profissionais reais aprovados no sistema.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                {filterOnlineOnly && mappedLiveSpecialists.length > 0 && (
+                  <button
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#153B50] hover:bg-slate-50"
+                    onClick={() => setFilterOnlineOnly(false)}
+                    type="button"
                   >
-                    {doc.ctaLabel}
-                  </Link>
-                </div>
+                    Mostrar todos os profissionais
+                  </button>
+                )}
+                <Link
+                  className="rounded-xl bg-[linear-gradient(92deg,#0A63BA_0%,#0690B4_45%,#0EB485_100%)] px-4 py-2 text-xs font-bold text-white shadow hover:opacity-95"
+                  href="/agendamento/edit"
+                >
+                  Ir para agendamento
+                </Link>
+                <Link
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#153B50] hover:bg-slate-50"
+                  href="/login"
+                >
+                  Sou veterinário — solicitar credenciamento
+                </Link>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {visibleSpecialists.map((doc) => (
+                <div
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-xl"
+                  key={doc.userId}
+                >
+                  <div>
+                    <div className="mb-4 flex items-start gap-4">
+                      <div className="relative">
+                        <Image
+                          alt={doc.name}
+                          className={`h-16 w-16 rounded-2xl border-2 object-cover shadow-sm ${doc.borderTone}`}
+                          height={140}
+                          quality={95}
+                          referrerPolicy="no-referrer"
+                          sizes="128px"
+                          src={doc.avatarSrc}
+                          width={256}
+                        />
+                        {doc.isOnline && (
+                          <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${doc.isOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}
+                          >
+                            {doc.statusLabel}
+                          </span>
+                        </div>
+                        <h3 className="mt-1 text-base font-bold text-[#153B50] transition group-hover:text-[#0B68C2]">
+                          {doc.name}
+                        </h3>
+                        <p className="text-xs text-slate-500">{doc.crmv}</p>
+                      </div>
+                    </div>
+                    <div className="mb-3 flex flex-wrap gap-1.5">
+                      {doc.tags.map((tag) => (
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${tag.tone}`}
+                          key={tag.label}
+                        >
+                          {tag.label}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">{doc.bio}</p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                    <div>
+                      <span className="block text-[11px] text-slate-400">{doc.priceLabel}</span>
+                      <span className="text-lg font-extrabold text-[#153B50]">{doc.price}</span>
+                    </div>
+                    <Link
+                      className={
+                        doc.ctaPrimary
+                          ? 'rounded-xl bg-[linear-gradient(92deg,#0A63BA_0%,#0690B4_45%,#0EB485_100%)] px-4 py-2.5 text-xs font-bold text-white shadow transition hover:opacity-95'
+                          : 'rounded-xl bg-[#F0F8FB] px-4 py-2.5 text-xs font-bold text-[#0B68C2] transition hover:bg-[#0B68C2] hover:text-white'
+                      }
+                      href={`/agendamento/edit?vet=${encodeURIComponent(doc.userId)}`}
+                    >
+                      {doc.ctaLabel}
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1053,9 +953,9 @@ export function HomeLanding() {
                 },
                 {
                   badge: 'bg-teal-100 text-teal-800',
-                  icon: 'ICP',
-                  title: 'Prescrição ICP-Brasil Automática',
-                  text: 'Emita receitas simples e de controle especial com assinatura eletrônica oficial, enviadas por WhatsApp e SMS ao tutor.',
+                  icon: 'QR',
+                  title: 'Receita Digital com QR Code',
+                  text: 'Emita receitas estruturadas com código verificador público e manifesto SHA-256 (prontas para futura assinatura remota ICP-Brasil).',
                 },
                 {
                   badge: 'bg-purple-100 text-purple-800',
@@ -1139,7 +1039,7 @@ export function HomeLanding() {
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between border-b border-white/10 pb-2">
                         <span className="font-bold text-white">Prontuário Ativo</span>
-                        <span className="font-bold text-emerald-400">ICP-Brasil ✓</span>
+                        <span className="font-bold text-emerald-400">QR + SHA-256 ✓</span>
                       </div>
                       <div className="space-y-1 text-[11px] text-slate-300">
                         <p>
@@ -1187,10 +1087,10 @@ export function HomeLanding() {
                   <span>Segurança e Rigor Técnico Resolução CFMV nº 1.465/2022</span>
                 </div>
                 <h2 className="text-2xl font-bold leading-snug sm:text-3xl">
-                  Telemedicina Veterinária Ética, Segura e Validada por Órgãos Oficiais
+                  Telemedicina Veterinária Ética, Segura e Auditável
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-                  Todos os profissionais cadastrados na DrVets passam por auditoria obrigatória de registro profissional no Conselho Regional de Medicina Veterinária (CRMV). Nossas prescrições contam com assinatura digital qualificada padrão ICP-Brasil, aceitas legalmente em farmácias humanas e veterinárias em todo o território nacional.
+                  Os médicos-veterinários cadastrados na DrVets passam por conferência documental do número de CRMV pela nossa equipe administrativa antes da liberação. As prescrições emitidas possuem código verificador público, QR Code e integridade SHA-256 (assinatura qualificada ICP-Brasil em nuvem depende de provedor certificado contratado para receitas de controle especial).
                 </p>
                 <div className="grid grid-cols-1 gap-3 pt-2 text-xs sm:grid-cols-3">
                   <div className="flex items-center gap-2">
@@ -1225,45 +1125,34 @@ export function HomeLanding() {
         </div>
       </section>
 
-      {/* BEGIN: Testimonials */}
-      <section className="bg-white py-20" id="depoimentos">
+      {/* BEGIN: PlatformHighlights */}
+      <section className="bg-white py-20" id="diferenciais">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto mb-14 max-w-2xl text-center">
             <span className="rounded-full bg-[#F0F8FB] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0B68C2]">
-              Histórias Reais
+              Diferenciais da Plataforma
             </span>
             <h2 className="mt-2 text-3xl font-extrabold text-[#153B50]">
-              O que dizem os tutores que usam a DrVets
+              Segurança clínica e transparência de ponta a ponta
             </h2>
             <p className="mt-2 text-sm text-slate-500">
-              Milhares de cães, gatos e famílias atendidos com carinho no conforto do seu lar.
+              Recursos reais integrados para tutores, médicos-veterinários e estabelecimentos parceiros.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {testimonials.map((item) => (
+            {platformHighlights.map((item) => (
               <div
                 className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-[#F9FBFC] p-6 shadow-sm transition hover:shadow-md"
-                key={item.author}
+                key={item.title}
               >
                 <div>
-                  <div className="mb-3 flex text-sm text-amber-400">★★★★★</div>
-                  <p className="text-sm italic leading-relaxed text-slate-700">{item.quote}</p>
-                </div>
-                <div className="mt-6 flex items-center gap-3 border-t border-slate-200/60 pt-4">
-                  <Image
-                    alt={item.author}
-                    className="h-11 w-11 rounded-full border border-slate-200 object-cover"
-                    height={128}
-                    quality={95}
-                    referrerPolicy="no-referrer"
-                    sizes="96px"
-                    src={item.avatarSrc}
-                    width={192}
-                  />
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">{item.author}</p>
-                    <p className="text-[11px] text-slate-400">{item.location}</p>
-                  </div>
+                  <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#006b57]">
+                    {item.tag}
+                  </span>
+                  <h3 className="mt-3 text-lg font-bold text-[#153B50]">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    {item.description}
+                  </p>
                 </div>
               </div>
             ))}
@@ -1280,10 +1169,10 @@ export function HomeLanding() {
                 Seu pet sempre por perto
               </span>
               <h2 className="text-3xl font-extrabold leading-tight sm:text-4xl">
-                Não espere os sintomas piorarem. Fale com um veterinário agora mesmo.
+                Agende o cuidado veterinário do seu pet com praticidade.
               </h2>
               <p className="text-sm leading-relaxed text-white/90 sm:text-base">
-                Tenha a tranquilidade de contar com assistência veterinária 24 horas por dia, 7 dias por semana, direto do seu smartphone ou computador.
+                Escolha um profissional credenciado, acompanhe o prontuário digital, a carteira de vacinas e as receitas diretamente pelo celular ou computador.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
@@ -1291,12 +1180,12 @@ export function HomeLanding() {
                   href="/agendamento/edit"
                 >
                   <Video className="h-5 w-5 text-[#0B68C2]" />
-                  <span>Chamar Plantonista Agora</span>
+                  <span>Agendar Teleconsulta</span>
                 </Link>
                 <div className="flex items-center gap-2 text-xs text-white/90">
                   <span>✓ Sem taxa de adesão</span>
                   <span>•</span>
-                  <span>✓ Atendimento em minutos</span>
+                  <span>✓ Prontuário digital completo</span>
                 </div>
               </div>
             </div>
@@ -1336,7 +1225,7 @@ export function HomeLanding() {
               <ul className="space-y-2.5 text-sm">
                 <li>
                   <a className="transition hover:text-white" href="#triage-box">
-                    Plantão Veterinário 24h
+                    Agendar Teleconsulta
                   </a>
                 </li>
                 <li>
@@ -1388,8 +1277,8 @@ export function HomeLanding() {
                   </Link>
                 </li>
                 <li>
-                  <Link className="transition hover:text-white" href="/receitas">
-                    Assinatura Digital ICP-Brasil
+                  <Link className="transition hover:text-white" href="/receitas/verificar">
+                    Validar Receita (QR Code)
                   </Link>
                 </li>
               </ul>
@@ -1400,7 +1289,6 @@ export function HomeLanding() {
                 Atendimento
               </p>
               <ul className="space-y-2.5 text-sm">
-                <li>WhatsApp: (11) 98765-4321</li>
                 <li>contato@drvets.com.br</li>
                 <li className="pt-2">
                   <Link className="transition hover:text-white" href="/login">
@@ -1408,8 +1296,13 @@ export function HomeLanding() {
                   </Link>
                 </li>
                 <li>
-                  <Link className="transition hover:text-white" href="/pagamentos">
-                    Pagamentos &amp; Comprovantes
+                  <Link className="transition hover:text-white" href="/privacidade">
+                    Política de Privacidade (LGPD)
+                  </Link>
+                </li>
+                <li>
+                  <Link className="transition hover:text-white" href="/termos">
+                    Termos de Uso
                   </Link>
                 </li>
                 <li>

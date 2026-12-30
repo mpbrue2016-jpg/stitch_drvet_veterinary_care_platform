@@ -20,12 +20,15 @@ function extractBearerToken(request: NextRequest): string | null {
 
 async function handleCronSweep(request: NextRequest) {
   const requestId = crypto.randomUUID();
-  const expectedSecret = process.env.REMINDER_CRON_SECRET?.trim();
+  const configuredSecrets = [
+    process.env.CRON_SECRET?.trim(),
+    process.env.REMINDER_CRON_SECRET?.trim(),
+  ].filter((value): value is string => Boolean(value));
   const providedSecret = extractBearerToken(request);
 
-  const authorizedViaSecret =
-    Boolean(expectedSecret) &&
-    verifyCronSecretToken(providedSecret, expectedSecret);
+  const authorizedViaSecret = configuredSecrets.some((expected) =>
+    verifyCronSecretToken(providedSecret, expected),
+  );
 
   let actorId: string | null = null;
   let rateLimit = null;

@@ -52,7 +52,7 @@ const legalDocuments: LegalDocument[] = [
     updatedAt: '2026-10-01',
     summary:
       'Regras de teletriagem, teleorientação, teleconsulta e obrigatoriedade de CRMV ativo e consentimento do tutor.',
-    body: 'Estabelece os requisitos técnicos para atendimento médico-veterinário à distância na plataforma DrVet: gravação opcional com consentimento explícito, assinatura digital padrão ICP-Brasil para prescrições quando habilitada e manutenção de prontuário SOAP completo vinculado ao paciente.',
+    body: 'Estabelece os requisitos técnicos para atendimento médico-veterinário à distância na plataforma DrVet: gravação desabilitada até provisionamento de armazenamento privado e consentimento bilateral explícito, receitas digitais com código verificador público e manifesto SHA-256 (assinatura qualificada ICP-Brasil depende de provedor certificado contratado) e manutenção de prontuário SOAP completo vinculado ao paciente.',
   },
   {
     id: 'repasse-d1',

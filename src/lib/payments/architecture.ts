@@ -17,7 +17,9 @@ export interface PaymentGatewayReadiness {
 export function checkPaymentGatewayReadiness(
   env: Record<string, string | undefined>,
 ): PaymentGatewayReadiness[] {
-  const hasWebhookSecret = Boolean(env.PAYMENT_WEBHOOK_SECRET?.trim());
+  const hasWebhookSecret = Boolean(
+    env.PAYMENT_WEBHOOK_SECRET?.trim() || env.MERCADO_PAGO_WEBHOOK_SECRET?.trim(),
+  );
   const hasServiceRole = Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim());
 
   const mpMissing: string[] = [];
@@ -135,4 +137,63 @@ export function verifyMercadoPagoSignature(params: {
 
 export function computePayloadSha256(payload: string): string {
   return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+export interface ParsedMercadoPagoWebhookEvent {
+  paymentId: string;
+  eventId: string;
+  eventType: string;
+}
+
+/**
+ * Parses standard Mercado Pago webhook notifications (v1/v2 JSON body or query params).
+ * Returns null when the payload does not match a Mercado Pago payment event.
+ */
+export function parseMercadoPagoWebhookPayload(
+  body: unknown,
+  queryParams?: { dataId?: string | null; type?: string | null },
+): ParsedMercadoPagoWebhookEvent | null {
+  const obj =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+
+  const rawType =
+    (typeof obj?.type === 'string' ? obj.type : null) ??
+    (typeof obj?.topic === 'string' ? obj.topic : null) ??
+    queryParams?.type ??
+    '';
+
+  const rawAction = typeof obj?.action === 'string' ? obj.action : '';
+  const dataObj =
+    obj?.data && typeof obj.data === 'object' && !Array.isArray(obj.data)
+      ? (obj.data as Record<string, unknown>)
+      : null;
+
+  const rawDataId =
+    (dataObj?.id !== undefined && dataObj?.id !== null
+      ? String(dataObj.id).trim()
+      : '') ||
+    (queryParams?.dataId?.trim() ?? '');
+
+  const isPaymentEvent =
+    rawType.toLowerCase() === 'payment' ||
+    rawAction.toLowerCase().startsWith('payment.');
+
+  if (!isPaymentEvent || !rawDataId || !/^[a-zA-Z0-9_-]{1,64}$/.test(rawDataId)) {
+    return null;
+  }
+
+  const topLevelId =
+    obj?.id !== undefined && obj?.id !== null ? String(obj.id).trim() : '';
+  const eventType = rawAction.trim() || 'payment.updated';
+  const eventId = topLevelId
+    ? `mp:${topLevelId}:${rawDataId}`
+    : `mp:${rawDataId}:${eventType}`;
+
+  return {
+    paymentId: rawDataId,
+    eventId,
+    eventType,
+  };
 }

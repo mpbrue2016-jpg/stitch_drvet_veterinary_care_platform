@@ -968,6 +968,8 @@ export interface Database {
           descriptor_vector: number[];
           liveness_score: number;
           device_label: string | null;
+          consent_accepted_at?: string | null;
+          consent_version?: string;
           enrolled_at: string;
           last_verified_at: string | null;
           created_at: string;
@@ -1272,6 +1274,8 @@ export interface Database {
           target_descriptor_vector: Json;
           target_liveness_score: number;
           target_device_label?: string | null;
+          target_consent_accepted?: boolean;
+          target_consent_version?: string;
         };
         Returns: Database['public']['Tables']['facial_biometrics']['Row'];
       };

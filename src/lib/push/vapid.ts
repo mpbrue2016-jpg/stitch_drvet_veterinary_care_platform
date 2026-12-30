@@ -13,7 +13,7 @@ function isValidSubject(value: string): boolean {
   return value.startsWith('mailto:') || value.startsWith('https://');
 }
 
-export function getServerVapidConfig(): VapidState {
+export function getServerVapidConfig(): VapidState | null {
   if (cachedVapid) return cachedVapid;
 
   const envPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? '';
@@ -28,6 +28,9 @@ export function getServerVapidConfig(): VapidState {
       subject,
       usingEnvKeys: true,
     };
+  } else if (process.env.NODE_ENV === 'production') {
+    // Em produção, nunca gerar chaves VAPID efêmeras (invalidam assinaturas a cada reinício).
+    return null;
   } else {
     const generated = generateVAPIDKeys();
     cachedVapid = {
@@ -48,10 +51,18 @@ export function getServerVapidConfig(): VapidState {
 }
 
 export function getPublicVapidInfo() {
-  const { publicKey, usingEnvKeys } = getServerVapidConfig();
+  const config = getServerVapidConfig();
+  if (!config) {
+    return {
+      publicKey: '',
+      vapidConfiguredFromEnv: false,
+      supportPush: false,
+    };
+  }
+
   return {
-    publicKey,
-    vapidConfiguredFromEnv: usingEnvKeys,
+    publicKey: config.publicKey,
+    vapidConfiguredFromEnv: config.usingEnvKeys,
     supportPush: true,
   };
 }

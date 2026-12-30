@@ -118,6 +118,7 @@ export function FacialBiometricsCapture({
     'Posicione seu rosto dentro da guia oval em ambiente iluminado.',
   );
   const [errorMessage, setErrorMessage] = useState('');
+  const [lgpdConsentAccepted, setLgpdConsentAccepted] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -246,6 +247,11 @@ export function FacialBiometricsCapture({
           : 'Web Camera';
 
       if (mode === 'enroll') {
+        if (!lgpdConsentAccepted) {
+          throw new Error(
+            'Aceite o consentimento específico LGPD antes de cadastrar sua biometria facial.',
+          );
+        }
         setStatusMessage('Salvando biometria facial com segurança no banco de dados...');
         const templateHash = await computeTemplateSha256Hex(descriptor);
         const { biometric } = await cadastrarBiometriaFacial({
@@ -253,6 +259,8 @@ export function FacialBiometricsCapture({
           descriptor_vector: descriptor,
           liveness_score: liveness.score,
           device_label: deviceLabel,
+          consent_accepted: true,
+          consent_version: 'v1-lgpd-biometria-2026',
         });
         stopCamera();
         onCompleted({
@@ -382,6 +390,33 @@ export function FacialBiometricsCapture({
         </p>
       )}
 
+      {mode === 'enroll' && (
+        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-700">
+          <input
+            checked={lgpdConsentAccepted}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#087a68] focus:ring-[#087a68]"
+            onChange={(event) => setLgpdConsentAccepted(event.target.checked)}
+            type="checkbox"
+          />
+          <span>
+            <strong>Consentimento específico LGPD (dado biométrico sensível):</strong>{' '}
+            autorizo a extração e o armazenamento exclusivo do descritor matemático
+            facial (sem guardar fotos/vídeos da câmera) apenas para verificação
+            opcional desta conta. Posso revogar e eliminar definitivamente o
+            descritor a qualquer momento em <em>Meu Perfil</em>, conforme a{' '}
+            <a
+              className="font-semibold text-[#087a68] underline"
+              href="/privacidade"
+              rel="noreferrer"
+              target="_blank"
+            >
+              Política de Privacidade (LGPD)
+            </a>
+            .
+          </span>
+        </label>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         {onCancel && (
           <button
@@ -398,7 +433,11 @@ export function FacialBiometricsCapture({
         )}
         <button
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#087a68] px-5 text-sm font-bold text-white transition hover:bg-[#066355] disabled:opacity-50"
-          disabled={cameraState !== 'ready' || capturing}
+          disabled={
+            cameraState !== 'ready' ||
+            capturing ||
+            (mode === 'enroll' && !lgpdConsentAccepted)
+          }
           onClick={() => void handleCapture()}
           type="button"
         >

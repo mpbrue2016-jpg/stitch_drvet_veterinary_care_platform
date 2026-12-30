@@ -45,7 +45,10 @@ export async function dispatchWebPushForUser(
   payload: WebPushPayload,
   filterType?: 'appointments' | 'queue',
 ): Promise<DispatchSummary> {
-  getServerVapidConfig();
+  const vapidConfig = getServerVapidConfig();
+  if (!vapidConfig) {
+    return { attempted: 0, delivered: 0, deactivated: 0 };
+  }
 
   let query = supabase
     .from('push_subscriptions')

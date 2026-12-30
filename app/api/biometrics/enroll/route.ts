@@ -39,7 +39,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { descriptor_vector, liveness_score, device_label } = parsed.data;
+  const {
+    descriptor_vector,
+    liveness_score,
+    device_label,
+    consent_accepted,
+    consent_version,
+  } = parsed.data;
   if (
     descriptor_vector.length !== FACIAL_DESCRIPTOR_DIMENSION ||
     liveness_score < FACIAL_MIN_LIVENESS_SCORE
@@ -63,6 +69,8 @@ export async function POST(request: NextRequest) {
     target_descriptor_vector: descriptor_vector,
     target_liveness_score: liveness_score,
     target_device_label: device_label?.trim() || null,
+    target_consent_accepted: consent_accepted,
+    target_consent_version: consent_version?.trim() || 'v1-lgpd-biometria-2026',
   });
 
   if (error || !saved) {

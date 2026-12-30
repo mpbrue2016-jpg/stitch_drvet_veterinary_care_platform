@@ -49,6 +49,7 @@ import {
   checkPaymentGatewayReadiness,
   computePayloadSha256,
   isWithinReplayWindow,
+  parseMercadoPagoWebhookPayload,
   verifyMercadoPagoSignature,
   verifySharedWebhookSecret,
 } from '../src/lib/payments/architecture';
@@ -1039,14 +1040,25 @@ test('avatarPathSchema and facial biometrics Zod schemas enforce strict storage 
       descriptor_vector: validVector,
       liveness_score: 0.85,
       device_label: 'Chrome Webcam',
+      consent_accepted: true,
     }).success,
     true,
+  );
+  assert.equal(
+    enrollFacialBiometricsSchema.safeParse({
+      template_hash: validHash,
+      descriptor_vector: validVector,
+      liveness_score: 0.85,
+      device_label: 'Chrome Webcam',
+    }).success,
+    false,
   );
   assert.equal(
     enrollFacialBiometricsSchema.safeParse({
       template_hash: 'bad-hash',
       descriptor_vector: validVector,
       liveness_score: 0.85,
+      consent_accepted: true,
     }).success,
     false,
   );
@@ -1055,6 +1067,7 @@ test('avatarPathSchema and facial biometrics Zod schemas enforce strict storage 
       template_hash: validHash,
       descriptor_vector: validVector,
       liveness_score: 0.2,
+      consent_accepted: true,
     }).success,
     false,
   );
@@ -1822,6 +1835,50 @@ test('Twilio WhatsApp helpers normalize phone numbers, resolve channel predicate
   assert.equal(queuedResult.queued, true);
   assert.equal(queuedResult.provider, 'outbox_queue');
   assert.equal(queuedResult.normalizedTo, 'whatsapp:+5511999998888');
+});
+
+test('parseMercadoPagoWebhookPayload parses official MP payment notifications and rejects non-payment payloads', () => {
+  const parsedBody = parseMercadoPagoWebhookPayload({
+    id: 987654321,
+    live_mode: false,
+    type: 'payment',
+    action: 'payment.updated',
+    data: { id: '1324567890' },
+  });
+  assert.ok(parsedBody);
+  assert.equal(parsedBody.paymentId, '1324567890');
+  assert.equal(parsedBody.eventType, 'payment.updated');
+  assert.equal(parsedBody.eventId, 'mp:987654321:1324567890');
+
+  const parsedQuery = parseMercadoPagoWebhookPayload(null, {
+    type: 'payment',
+    dataId: '55443322',
+  });
+  assert.ok(parsedQuery);
+  assert.equal(parsedQuery.paymentId, '55443322');
+
+  assert.equal(
+    parseMercadoPagoWebhookPayload({
+      type: 'merchant_order',
+      data: { id: '123' },
+    }),
+    null,
+  );
+  assert.equal(
+    parseMercadoPagoWebhookPayload({
+      orderId: '11111111-1111-4111-8111-111111111111',
+    }),
+    null,
+  );
+
+  const mpReadinessWithAlias = checkPaymentGatewayReadiness({
+    MERCADO_PAGO_ACCESS_TOKEN: 'TEST-token',
+    MERCADO_PAGO_WEBHOOK_SECRET: 'mp-secret',
+    SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+  });
+  const mpEntry = mpReadinessWithAlias.find((g) => g.provider === 'mercado_pago');
+  assert.equal(mpEntry?.configured, true);
+  assert.equal(mpEntry?.webhookVerificationReady, true);
 });
 
 

@@ -550,6 +550,13 @@ export const enrollFacialBiometricsSchema = z
       .min(0.55, 'Prova de vida insuficiente para cadastrar biometria facial.')
       .max(1),
     device_label: z.string().trim().max(160).nullable().optional(),
+    consent_accepted: z.literal(true, {
+      errorMap: () => ({
+        message:
+          'É obrigatório aceitar o termo de consentimento LGPD antes de cadastrar a biometria facial.',
+      }),
+    }),
+    consent_version: z.string().trim().min(2).max(64).optional(),
   })
   .strict();
 

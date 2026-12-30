@@ -167,21 +167,12 @@ export default function LoginPage() {
       await entrarComEmailSenha({ email, password });
 
       const bioStatus = await consultarBiometriaFacial().catch(() => null);
-      if (bioStatus?.schemaReady) {
-        if (bioStatus.enrolled) {
-          setBiometricStep('verify');
-          setMessage(
-            'Credenciais validadas. Confirme sua biometria facial para liberar o acesso.',
-          );
-          return;
-        }
-        if (bioStatus.isVeterinarian) {
-          setBiometricStep('enroll');
-          setMessage(
-            'Não identificamos biometria facial cadastrada para sua conta veterinária. Realize o cadastro biométrico abaixo para continuar.',
-          );
-          return;
-        }
+      if (bioStatus?.schemaReady && bioStatus.enrolled) {
+        setBiometricStep('verify');
+        setMessage(
+          'Credenciais validadas. Confirme sua biometria facial opcional para liberar o acesso.',
+        );
+        return;
       }
 
       router.replace(nextPath);
@@ -390,6 +381,18 @@ export default function LoginPage() {
                   ? 'Já tenho uma conta'
                   : 'Criar uma conta de tutor'}
             </button>
+
+            <p className="mt-4 text-center text-xs leading-5 text-slate-500">
+              Ao utilizar a plataforma, você concorda com nossos{' '}
+              <Link className="font-semibold text-[#087a68] underline" href="/termos">
+                Termos de Uso
+              </Link>{' '}
+              e{' '}
+              <Link className="font-semibold text-[#087a68] underline" href="/privacidade">
+                Política de Privacidade (LGPD)
+              </Link>
+              .
+            </p>
           </>
         )}
       </section>
