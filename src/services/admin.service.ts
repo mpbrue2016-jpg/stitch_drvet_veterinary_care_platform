@@ -289,3 +289,249 @@ export async function buscarProntidaoMvpAdmin(): Promise<AdminMvpReadinessPayloa
   return payload;
 }
 
+export interface AdminOverviewPet {
+  id: string;
+  owner_id: string;
+  name: string;
+  species: string;
+  breed: string | null;
+  birth_date: string | null;
+  sex: 'female' | 'male' | 'unknown';
+  notes: string | null;
+  created_at: string;
+  owner_name: string;
+  owner_email: string | null;
+  owner_phone: string | null;
+  appointments: Array<{
+    id: string;
+    kind: 'teleconsultation' | 'in_person';
+    status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+    reason: string | null;
+    starts_at: string;
+    ends_at: string;
+    veterinarian_name: string;
+  }>;
+  clinical_records: Array<{
+    id: string;
+    appointment_id: string;
+    subjective: string;
+    objective: string;
+    assessment: string;
+    plan: string;
+    status: 'draft' | 'finalized';
+    updated_at: string;
+    veterinarian_name: string;
+  }>;
+  vaccinations: Array<{
+    id: string;
+    vaccine_name: string;
+    administered_on: string;
+    batch_number: string | null;
+    manufacturer: string | null;
+    next_due_on: string | null;
+  }>;
+  exams: Array<{
+    id: string;
+    modality: 'laboratory' | 'imaging';
+    exam_name: string;
+    status: 'requested' | 'resulted';
+    result_summary: string | null;
+    laboratory_name: string | null;
+    requested_at: string;
+  }>;
+  prescriptions: Array<{
+    id: string;
+    appointment_id: string;
+    status: 'draft' | 'issued';
+    verification_code: string | null;
+    issued_at: string | null;
+    items_count: number;
+    veterinarian_name: string;
+  }>;
+  subscriptions: Array<{
+    id: string;
+    status: 'active' | 'paused' | 'cancelled';
+    discount_percent: number;
+    plan_name: string;
+    next_billing_at: string | null;
+  }>;
+}
+
+export interface AdminOverviewPayload {
+  summary: {
+    totalUsers: number;
+    totalTutors: number;
+    totalVets: number;
+    approvedVets: number;
+    pendingVets: number;
+    totalPets: number;
+    totalAppointments: number;
+    totalClinicalRecords: number;
+    totalVaccinations: number;
+    totalExams: number;
+    totalPrescriptions: number;
+    totalTeleconsultations: number;
+    totalPartners: number;
+    activePartners: number;
+    totalAdCampaigns: number;
+    activeAdCampaigns: number;
+    paidRevenueCents: number;
+  };
+  tutors: Array<{
+    id: string;
+    display_name: string;
+    email: string | null;
+    phone: string | null;
+    role: UserRole;
+    pets_count: number;
+    created_at: string;
+  }>;
+  veterinarians: Array<{
+    user_id: string;
+    organization_id: string;
+    organization_name: string;
+    display_name: string;
+    email: string | null;
+    phone: string | null;
+    registration_number: string;
+    registration_region: string;
+    specialty: string | null;
+    status: 'pending' | 'approved' | 'suspended';
+    consultation_fee_cents: number;
+    is_online_now: boolean;
+    appointments_count: number;
+  }>;
+  pets: AdminOverviewPet[];
+  partners: Array<{
+    id: string;
+    organization_id: string;
+    organization_name: string;
+    kind: 'pet_shop' | 'pharmacy';
+    trade_name: string;
+    city: string;
+    state: string;
+    coupon_code: string;
+    discount_percent: number;
+    active: boolean;
+    created_at: string;
+  }>;
+  adCampaigns: Array<{
+    id: string;
+    organization_id: string;
+    organization_name: string;
+    title: string;
+    placement: string;
+    budget_cents: number;
+    status: 'draft' | 'active' | 'paused' | 'ended';
+    starts_on: string;
+    clicks_count: number;
+  }>;
+  paymentOrders: Array<{
+    id: string;
+    user_name: string;
+    kind: string;
+    description: string;
+    net_amount_cents: number;
+    method: string;
+    status: string;
+    external_reference: string | null;
+    paid_at: string | null;
+    created_at: string;
+  }>;
+  commissions: Array<{
+    id: string;
+    reference: string;
+    tutor_name: string;
+    pet_name: string;
+    origin: string;
+    gross_amount_cents: number;
+    net_amount_cents: number;
+    status: string;
+    occurred_at: string;
+  }>;
+  teleconsultations: Array<{
+    id: string;
+    appointment_id: string;
+    room_code: string;
+    status: string;
+    tutor_name: string;
+    veterinarian_name: string;
+    created_at: string;
+  }>;
+}
+
+export async function buscarVisaoGeralAdmin(): Promise<AdminOverviewPayload> {
+  const response = await fetch('/api/admin/overview', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  const payload = (await response.json().catch(() => null)) as
+    | (AdminOverviewPayload & { error?: string })
+    | null;
+  if (!response.ok || !payload?.summary) {
+    throw new Error(
+      payload?.error || 'Não foi possível carregar a visão geral administrativa.',
+    );
+  }
+  return payload;
+}
+
+export async function alternarStatusParceiroAdmin(input: {
+  partnerId: string;
+  active: boolean;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'toggle_partner_listing',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || 'Não foi possível atualizar o parceiro.');
+  }
+}
+
+export async function alternarStatusCampanhaAdmin(input: {
+  campaignId: string;
+  status: 'active' | 'paused';
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'toggle_ad_campaign',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || 'Não foi possível atualizar a campanha.');
+  }
+}
+
+export async function atualizarStatusVeterinarioAdmin(input: {
+  organizationId: string;
+  userId: string;
+  status: 'approved' | 'pending' | 'suspended';
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'toggle_vet_status',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível atualizar o status do veterinário.',
+    );
+  }
+}
+
+

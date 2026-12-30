@@ -8,21 +8,33 @@ import {
   Card,
   EmptyState,
   Input,
+  MetricCard,
   PageHeader,
   Select,
   Skeleton,
   Tabs,
 } from '@/components/ui';
 import {
+  AdminOverviewTab,
+  AdminPartnersAdsTab,
+  AdminPetsTutorsTab,
+  AdminVetsTab,
+} from '@/components/admin-master-sections';
+import {
+  alternarStatusCampanhaAdmin,
+  alternarStatusParceiroAdmin,
   atualizarRoleUsuarioAdmin,
+  atualizarStatusVeterinarioAdmin,
   avaliarSolicitacaoPerfil,
   buscarProntidaoMvpAdmin,
+  buscarVisaoGeralAdmin,
   listarIntegracoes,
   listarSolicitacoesPerfil,
   listarUsuariosAdmin,
   salvarIntegracao,
   testarIntegracao,
   type AdminMvpReadinessPayload,
+  type AdminOverviewPayload,
 } from '@/services/admin.service';
 import {
   aprovarVeterinario,
@@ -60,6 +72,7 @@ export function AdminConsole() {
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [mvpReadiness, setMvpReadiness] =
     useState<AdminMvpReadinessPayload | null>(null);
+  const [overview, setOverview] = useState<AdminOverviewPayload | null>(null);
   const [testingId, setTestingId] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -77,7 +90,7 @@ export function AdminConsole() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [usersRes, orgsRes, intRes, appsRes, readinessRes] =
+      const [usersRes, orgsRes, intRes, appsRes, readinessRes, overviewRes] =
         await Promise.all([
           listarUsuariosAdmin(),
           listarOrganizacoesEVeterinarios().catch(() => ({
@@ -88,12 +101,14 @@ export function AdminConsole() {
             applications: [] as RoleApplication[],
           })),
           buscarProntidaoMvpAdmin().catch(() => null),
+          buscarVisaoGeralAdmin().catch(() => null),
         ]);
       setUsers(usersRes.users);
       setProfessionals(orgsRes.professionals);
       setIntegrations(intRes.integrations);
       setApplications(appsRes.applications);
       setMvpReadiness(readinessRes);
+      setOverview(overviewRes);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -194,6 +209,76 @@ export function AdminConsole() {
     }
   }
 
+  async function handleTogglePartner(partnerId: string, active: boolean) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await alternarStatusParceiroAdmin({ partnerId, active });
+      setNotice(active ? 'Parceiro ativado com sucesso.' : 'Parceiro pausado.');
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Erro ao atualizar parceiro.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleCampaign(
+    campaignId: string,
+    status: 'active' | 'paused',
+  ) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await alternarStatusCampanhaAdmin({ campaignId, status });
+      setNotice(
+        status === 'active'
+          ? 'Campanha DrVet Ads ativada.'
+          : 'Campanha DrVet Ads pausada.',
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Erro ao atualizar campanha.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleChangeVetStatus(
+    organizationId: string,
+    userId: string,
+    status: 'approved' | 'pending' | 'suspended',
+  ) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await atualizarStatusVeterinarioAdmin({ organizationId, userId, status });
+      setNotice(
+        status === 'approved'
+          ? 'Veterinário aprovado com sucesso.'
+          : status === 'suspended'
+            ? 'Veterinário suspenso.'
+            : 'Status do veterinário alterado para pendente.',
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Erro ao atualizar status do veterinário.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleProbeIntegration(integrationId: string) {
     setTestingId(integrationId);
     setErrorMessage('');
@@ -221,13 +306,67 @@ export function AdminConsole() {
     <div className="grid gap-5">
       <PageHeader
         action={
-          <Link href="/admin/integracoes">
-            <Button variant="outline">Assistente de Integrações &amp; CDC</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={loading || busy}
+              onClick={() => void loadData()}
+              type="button"
+              variant="outline"
+            >
+              Atualizar dados
+            </Button>
+            <Link href="/admin/integracoes">
+              <Button variant="outline">Assistente de Integrações &amp; CDC</Button>
+            </Link>
+          </div>
         }
-        title="Painel Master Admin & Integrações"
-        description="Governança RBAC de usuários, aprovação de veterinários e endpoints de webhooks (Asaas, Mercado Pago, LiveKit e ERPs)."
+        title="Painel Master Admin — Controle Total DrVet"
+        description="Gestão completa de médicos-veterinários, tutores, dossiê clínico dos animais (consultas, prontuários, vacinas, exames e receitas), pet shops parceiros, anúncios, RBAC e integrações."
       />
+
+      {!loading && overview && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <MetricCard
+            detail={`${overview.summary.totalUsers} contas no total`}
+            icon="👤"
+            label="Tutores"
+            value={String(overview.summary.totalTutors)}
+          />
+          <MetricCard
+            detail={`${overview.summary.approvedVets} aprov. · ${overview.summary.pendingVets} pend.`}
+            icon="🩺"
+            label="Veterinários"
+            value={String(overview.summary.totalVets)}
+          />
+          <MetricCard
+            detail={`${overview.summary.totalAppointments} atendimento(s)`}
+            icon="🐾"
+            label="Animais"
+            value={String(overview.summary.totalPets)}
+          />
+          <MetricCard
+            detail={`${overview.summary.totalVaccinations} vac. · ${overview.summary.totalExams} ex. · ${overview.summary.totalPrescriptions} rec.`}
+            icon="📋"
+            label="Prontuários SOAP"
+            value={String(overview.summary.totalClinicalRecords)}
+          />
+          <MetricCard
+            detail={`${overview.summary.activePartners}/${overview.summary.totalPartners} ativos · ${overview.summary.activeAdCampaigns} ads`}
+            icon="🏪"
+            label="Pet Shops"
+            value={String(overview.summary.totalPartners)}
+          />
+          <MetricCard
+            detail="Pedidos confirmados"
+            icon="💳"
+            label="Receita Paga"
+            value={new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(overview.summary.paidRevenueCents / 100)}
+          />
+        </div>
+      )}
 
       {errorMessage && (
         <div
@@ -258,6 +397,43 @@ export function AdminConsole() {
         <Tabs
           label="Módulos administrativos"
           tabs={[
+            ...(overview
+              ? [
+                  {
+                    id: 'visao-geral',
+                    label: 'Visão Geral',
+                    content: <AdminOverviewTab overview={overview} />,
+                  },
+                  {
+                    id: 'animais-tutores',
+                    label: `Animais & Tutores (${overview.summary.totalPets})`,
+                    content: <AdminPetsTutorsTab overview={overview} />,
+                  },
+                  {
+                    id: 'medicos',
+                    label: `Médicos (${overview.summary.totalVets})`,
+                    content: (
+                      <AdminVetsTab
+                        busy={busy}
+                        onChangeVetStatus={handleChangeVetStatus}
+                        overview={overview}
+                      />
+                    ),
+                  },
+                  {
+                    id: 'petshops-ads',
+                    label: `Pet Shops & Ads (${overview.summary.totalPartners})`,
+                    content: (
+                      <AdminPartnersAdsTab
+                        busy={busy}
+                        onToggleCampaign={handleToggleCampaign}
+                        onTogglePartner={handleTogglePartner}
+                        overview={overview}
+                      />
+                    ),
+                  },
+                ]
+              : []),
             {
               id: 'rbac',
               label: `Usuários & RBAC (${users.length})`,

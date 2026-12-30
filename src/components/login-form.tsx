@@ -45,7 +45,16 @@ export function LoginForm({
 
   const router = useRouter();
   const isConfigured = Boolean(initialPublicConfig) || hasBrowserSupabaseConfig();
+  const hasExplicitNext = Boolean(initialNext.trim());
   const nextPath = sanitizeNextPath(initialNext, '/agendamento');
+
+  function getLandingPathByRole(role?: string | null): string {
+    if (hasExplicitNext) return nextPath;
+    if (role === 'admin') return '/admin';
+    if (role === 'veterinarian') return '/painel/veterinario';
+    if (role === 'partner') return '/painel/parceiro';
+    return '/agendamento';
+  }
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
@@ -77,6 +86,7 @@ export function LoginForm({
   const [activeSessionUser, setActiveSessionUser] = useState<{
     name: string;
     email: string;
+    role: string;
   } | null>(null);
 
   useEffect(() => {
@@ -96,6 +106,7 @@ export function LoginForm({
         setActiveSessionUser({
           name: profile.display_name || profile.email || 'Usuário DrVet',
           email: profile.email || '',
+          role: profile.role || 'tutor',
         });
       })
       .catch(() => null);
@@ -239,8 +250,18 @@ export function LoginForm({
 
       await entrarComEmailSenha({ email, password });
 
-      const bioStatus = await consultarBiometriaFacial().catch(() => null);
+      const [bioStatus, currentProfile] = await Promise.all([
+        consultarBiometriaFacial().catch(() => null),
+        buscarPerfilAtual().catch(() => null),
+      ]);
+      const targetPath = getLandingPathByRole(currentProfile?.role);
+
       if (bioStatus?.schemaReady && bioStatus.enrolled) {
+        setActiveSessionUser({
+          name: currentProfile?.display_name || email,
+          email: currentProfile?.email || email,
+          role: currentProfile?.role || 'tutor',
+        });
         setBiometricStep('verify');
         setMessage(
           'Credenciais validadas. Confirme sua biometria facial opcional para liberar o acesso.',
@@ -248,7 +269,7 @@ export function LoginForm({
         return;
       }
 
-      router.replace(nextPath);
+      router.replace(targetPath);
       router.refresh();
     } catch (error) {
       const msg =
@@ -328,7 +349,7 @@ export function LoginForm({
               <button
                 className="min-h-10 flex-1 rounded-full bg-[#087a68] px-4 text-xs font-bold text-white hover:bg-[#066355]"
                 onClick={() => {
-                  router.replace(nextPath);
+                  router.replace(getLandingPathByRole(activeSessionUser.role));
                   router.refresh();
                 }}
                 type="button"
@@ -360,7 +381,7 @@ export function LoginForm({
             <FacialBiometricsCapture
               mode="verify"
               onCompleted={() => {
-                router.replace(nextPath);
+                router.replace(getLandingPathByRole(activeSessionUser?.role));
                 router.refresh();
               }}
             />
