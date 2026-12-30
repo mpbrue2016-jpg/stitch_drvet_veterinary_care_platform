@@ -13,6 +13,10 @@ import {
   Skeleton,
   Tabs,
 } from '@/components/ui';
+import {
+  createAdCampaignSchema,
+  createPartnerListingSchema,
+} from '@/lib/validations';
 import { listarOrganizacoesEVeterinarios } from '@/services/organizations.service';
 import {
   atualizarStatusCampanhaAds,
@@ -121,14 +125,31 @@ export function PartnersPortal() {
       setCampaignsPagination(portalRes.pagination.campaigns);
       setOrganizations(orgsRes.organizations);
 
-      const firstOrgId = orgsRes.organizations[0]?.id ?? '';
+      const firstManageableOrgId =
+        orgsRes.organizations.find(
+          (org) => org.role === 'owner' || org.role === 'admin',
+        )?.id ?? '';
       setPartnerForm((curr) => ({
         ...curr,
-        organization_id: curr.organization_id || firstOrgId,
+        organization_id:
+          orgsRes.organizations.some(
+            (org) =>
+              org.id === curr.organization_id &&
+              (org.role === 'owner' || org.role === 'admin'),
+          )
+            ? curr.organization_id
+            : firstManageableOrgId,
       }));
       setCampaignForm((curr) => ({
         ...curr,
-        organization_id: curr.organization_id || firstOrgId,
+        organization_id:
+          orgsRes.organizations.some(
+            (org) =>
+              org.id === curr.organization_id &&
+              (org.role === 'owner' || org.role === 'admin'),
+          )
+            ? curr.organization_id
+            : firstManageableOrgId,
       }));
     } catch (error) {
       setErrorMessage(
@@ -151,20 +172,32 @@ export function PartnersPortal() {
 
   async function handleCreatePartner(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!partnerForm.organization_id) return;
-    setSaving(true);
     setErrorMessage('');
     setNotice('');
+    const rawDiscount = partnerForm.discount_percent.trim();
+    const numericDiscount = rawDiscount === '' ? Number.NaN : Number(rawDiscount);
+    const parsed = createPartnerListingSchema.safeParse({
+      organization_id: partnerForm.organization_id,
+      kind: partnerForm.kind,
+      trade_name: partnerForm.trade_name.trim(),
+      city: partnerForm.city.trim(),
+      state: partnerForm.state.trim().toUpperCase(),
+      coupon_code: partnerForm.coupon_code.trim().toUpperCase(),
+      discount_percent: Number.isFinite(numericDiscount)
+        ? Math.trunc(numericDiscount)
+        : -1,
+    });
+    if (!parsed.success) {
+      setErrorMessage(
+        parsed.error.issues[0]?.message ??
+          'Confira os dados do estabelecimento parceiro.',
+      );
+      return;
+    }
+
+    setSaving(true);
     try {
-      await cadastrarParceiroB2B({
-        organization_id: partnerForm.organization_id,
-        kind: partnerForm.kind,
-        trade_name: partnerForm.trade_name,
-        city: partnerForm.city,
-        state: partnerForm.state,
-        coupon_code: partnerForm.coupon_code,
-        discount_percent: Number(partnerForm.discount_percent) || 15,
-      });
+      await cadastrarParceiroB2B(parsed.data);
       setPartnerForm((curr) => ({
         ...curr,
         trade_name: '',
@@ -184,22 +217,29 @@ export function PartnersPortal() {
 
   async function handleCreateCampaign(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!campaignForm.organization_id) return;
-    setSaving(true);
     setErrorMessage('');
     setNotice('');
-    try {
-      const budgetCents = Math.max(
-        100,
-        Math.round(Number(campaignForm.budget_reais) * 100),
+    const numericBudget = Number(campaignForm.budget_reais.replace(',', '.'));
+    const parsed = createAdCampaignSchema.safeParse({
+      organization_id: campaignForm.organization_id,
+      title: campaignForm.title.trim(),
+      placement: campaignForm.placement,
+      budget_cents: Number.isFinite(numericBudget)
+        ? Math.round(numericBudget * 100)
+        : -1,
+      starts_on: campaignForm.starts_on,
+    });
+    if (!parsed.success) {
+      setErrorMessage(
+        parsed.error.issues[0]?.message ??
+          'Confira os dados da campanha DrVet Ads.',
       );
-      await criarCampanhaAds({
-        organization_id: campaignForm.organization_id,
-        title: campaignForm.title,
-        placement: campaignForm.placement,
-        budget_cents: budgetCents,
-        starts_on: campaignForm.starts_on,
-      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await criarCampanhaAds(parsed.data);
       setCampaignForm((curr) => ({ ...curr, title: '' }));
       setNotice('Campanha DrVet Ads ativada com sucesso.');
       await loadData();

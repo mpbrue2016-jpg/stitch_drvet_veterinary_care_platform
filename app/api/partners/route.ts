@@ -172,7 +172,10 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return applyRateLimitHeadersToResponse(
       NextResponse.json(
-        { error: 'Dados inválidos.', details: parsed.error.flatten() },
+        {
+          error: parsed.error.issues[0]?.message ?? 'Dados inválidos.',
+          details: parsed.error.flatten(),
+        },
         { status: 400 },
       ),
       rateLimit,
@@ -332,7 +335,10 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) {
     return applyRateLimitHeadersToResponse(
       NextResponse.json(
-        { error: 'Dados inválidos.', details: parsed.error.flatten() },
+        {
+          error: parsed.error.issues[0]?.message ?? 'Dados inválidos.',
+          details: parsed.error.flatten(),
+        },
         { status: 400 },
       ),
       rateLimit,

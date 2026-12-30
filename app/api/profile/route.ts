@@ -42,7 +42,7 @@ export async function PATCH(request: NextRequest) {
       phone: parsed.data.phone?.trim() || null,
     })
     .eq('id', authUser.id)
-    .select('id, display_name, email, phone, role, created_at, updated_at')
+    .select('id, display_name, email, phone, role, avatar_path, created_at, updated_at')
     .single();
 
   if (error || !updated) {

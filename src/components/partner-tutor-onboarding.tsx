@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Card, DemoNotice, Input, PageHeader, Select, Toast } from '@/components/ui';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { createPetSchema } from '@/lib/validations';
+import { createPetSchema, loginSchema, signUpSchema } from '@/lib/validations';
 import {
   buscarPerfilAtual,
   cadastrarUsuario,
@@ -35,6 +35,7 @@ export function PartnerTutorOnboarding() {
   const [species, setSpecies] = useState('Cachorro');
   const [breed, setBreed] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [sex, setSex] = useState<'female' | 'male' | 'unknown'>('unknown');
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [existingPets, setExistingPets] = useState<Pet[]>([]);
@@ -109,8 +110,16 @@ export function PartnerTutorOnboarding() {
     setSubmitting(true);
     try {
       if (authMode === 'signup') {
-        if (displayName.trim().length < 2) {
-          throw new Error('Informe seu nome completo para criar a conta.');
+        const parsedSignup = signUpSchema.safeParse({
+          displayName: displayName.trim(),
+          email: email.trim(),
+          password,
+        });
+        if (!parsedSignup.success) {
+          throw new Error(
+            parsedSignup.error.issues[0]?.message ??
+              'Confira os dados do cadastro.',
+          );
         }
         const callbackNext = `/cadastro?cupom=${encodeURIComponent(couponCode)}&parceiro=${encodeURIComponent(partnerName)}`;
         const redirect =
@@ -118,21 +127,33 @@ export function PartnerTutorOnboarding() {
             ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackNext)}`
             : undefined;
         const result = await cadastrarUsuario({
-          email: email.trim(),
-          password,
-          displayName: displayName.trim(),
+          email: parsedSignup.data.email,
+          password: parsedSignup.data.password,
+          displayName: parsedSignup.data.displayName,
           emailRedirectTo: redirect,
         });
-        if (result.session) {
+        if (
+          result.session &&
+          (result.user?.email_confirmed_at || result.user?.confirmed_at)
+        ) {
           await syncSession();
           setNotice('Conta criada com sucesso! Agora cadastre o seu pet.');
         } else {
           setNotice(
-            'Cadastro iniciado! Verifique o link de confirmação no seu e-mail para liberar o acesso.',
+            'Cadastro iniciado! Verifique o link de confirmação no seu e-mail (confira também Spam/Promoções) para liberar o acesso.',
           );
         }
       } else {
-        await entrarComEmailSenha({ email: email.trim(), password });
+        const parsedLogin = loginSchema.safeParse({
+          email: email.trim(),
+          password,
+        });
+        if (!parsedLogin.success) {
+          throw new Error(
+            parsedLogin.error.issues[0]?.message ?? 'E-mail ou senha inválidos.',
+          );
+        }
+        await entrarComEmailSenha(parsedLogin.data);
         await syncSession();
         setNotice('Sessão autenticada! Continue cadastrando o seu pet.');
       }
@@ -155,6 +176,7 @@ export function PartnerTutorOnboarding() {
       species: species.trim(),
       breed: breed.trim() || null,
       birth_date: birthDate || null,
+      sex,
     });
     if (!parsed.success) {
       setErrorMessage(
@@ -213,7 +235,7 @@ export function PartnerTutorOnboarding() {
           </span>
           <h2 className="mt-2 text-lg font-extrabold sm:text-xl">{partnerName}</h2>
           <p className="mt-1 text-xs text-slate-300">
-            Benefício promocional vinculado para a 1ª teleconsulta veterinária 24h.
+            Benefício promocional vinculado para a 1ª teleconsulta veterinária.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-400/40 bg-white/10 px-4 py-2.5 text-center">
@@ -289,6 +311,7 @@ export function PartnerTutorOnboarding() {
             {authMode === 'signup' && (
               <Input
                 label="Seu nome completo"
+                maxLength={120}
                 name="displayName"
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Ex.: Mariana Silva"
@@ -365,6 +388,7 @@ export function PartnerTutorOnboarding() {
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void handlePetSubmit(event)}>
             <Input
               label="Nome do pet"
+              maxLength={100}
               name="petName"
               onChange={(e) => setPetName(e.target.value)}
               placeholder="Ex.: Pipoca"
@@ -384,11 +408,24 @@ export function PartnerTutorOnboarding() {
             </Select>
             <Input
               label="Raça (opcional)"
+              maxLength={100}
               name="breed"
               onChange={(e) => setBreed(e.target.value)}
               placeholder="Ex.: Spitz Alemão"
               value={breed}
             />
+            <Select
+              label="Sexo (opcional)"
+              name="sex"
+              onChange={(e) =>
+                setSex(e.target.value as 'female' | 'male' | 'unknown')
+              }
+              value={sex}
+            >
+              <option value="unknown">Não informado</option>
+              <option value="female">Fêmea</option>
+              <option value="male">Macho</option>
+            </Select>
             <Input
               label="Data de nascimento (opcional)"
               name="birthDate"
