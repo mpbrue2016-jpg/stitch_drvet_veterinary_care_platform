@@ -6901,3 +6901,71 @@ grant execute on function public.revoke_facial_biometrics() to authenticated;
 
 notify pgrst, 'reload schema';
 
+
+-- ============================================================================
+-- MIGRATION 19: 20261128000100_advisor_security_and_rls_hardening.sql
+-- ============================================================================
+
+revoke execute on function public.admin_list_users() from public, anon;
+grant execute on function public.admin_list_users() to authenticated;
+
+revoke execute on function public.admin_update_user_role(uuid, public.user_role) from public, anon;
+grant execute on function public.admin_update_user_role(uuid, public.user_role) to authenticated;
+
+revoke execute on function public.create_teleconsultation_payment(uuid, public.payment_method, text) from public, anon;
+grant execute on function public.create_teleconsultation_payment(uuid, public.payment_method, text) to authenticated;
+
+revoke execute on function public.enqueue_appointment_reminders() from public, anon;
+grant execute on function public.enqueue_appointment_reminders() to authenticated;
+
+revoke execute on function public.mark_all_notifications_read() from public, anon;
+grant execute on function public.mark_all_notifications_read() to authenticated;
+
+revoke execute on function public.open_teleconsultation_session(uuid) from public, anon;
+grant execute on function public.open_teleconsultation_session(uuid) to authenticated;
+
+revoke execute on function public.subscribe_pet_to_plan(uuid, uuid, public.payment_method) from public, anon;
+grant execute on function public.subscribe_pet_to_plan(uuid, uuid, public.payment_method) to authenticated;
+
+revoke execute on function public.notify_on_appointment_change() from public, anon, authenticated;
+
+drop policy if exists "push_subscriptions_select_own_or_admin" on public.push_subscriptions;
+create policy "push_subscriptions_select_own_or_admin"
+  on public.push_subscriptions for select to authenticated
+  using ((select auth.uid()) = user_id or public.is_admin());
+
+drop policy if exists "push_subscriptions_insert_own" on public.push_subscriptions;
+create policy "push_subscriptions_insert_own"
+  on public.push_subscriptions for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "push_subscriptions_update_own" on public.push_subscriptions;
+create policy "push_subscriptions_update_own"
+  on public.push_subscriptions for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "push_subscriptions_delete_own" on public.push_subscriptions;
+create policy "push_subscriptions_delete_own"
+  on public.push_subscriptions for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "notifications_select_own" on public.notifications;
+create policy "notifications_select_own"
+  on public.notifications for select to authenticated
+  using ((select auth.uid()) = recipient_id);
+
+drop policy if exists "notifications_insert_own_test" on public.notifications;
+create policy "notifications_insert_own_test"
+  on public.notifications for insert to authenticated
+  with check ((select auth.uid()) = recipient_id and kind = 'system_test');
+
+drop policy if exists "notifications_update_own" on public.notifications;
+create policy "notifications_update_own"
+  on public.notifications for update to authenticated
+  using ((select auth.uid()) = recipient_id)
+  with check ((select auth.uid()) = recipient_id);
+
+drop index if exists public.idx_appointments_vet_starts_at;
+
+notify pgrst, 'reload schema';
