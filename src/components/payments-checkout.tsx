@@ -150,24 +150,32 @@ export function PaymentsCheckout() {
   useEffect(() => {
     if (!currentUserId || !isSupabaseConfigured()) return;
     const supabase = getSupabaseClient();
-    const channel = supabase
-      .channel(`payment-orders-${currentUserId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'payment_orders',
-          filter: `user_id=eq.${currentUserId}`,
-        },
-        () => {
-          void loadData();
-        },
-      )
-      .subscribe();
+    const channelName = `payment-orders-${currentUserId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'payment_orders',
+            filter: `user_id=eq.${currentUserId}`,
+          },
+          () => {
+            void loadData();
+          },
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     return () => {
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel).catch(() => null);
+      }
     };
   }, [currentUserId, loadData]);
 

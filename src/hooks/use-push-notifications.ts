@@ -36,6 +36,8 @@ const DEFAULT_PREFERENCES: PushPreferencesState = {
   notifyQueue: true,
 };
 
+let pushRealtimeChannelSeq = 0;
+
 function normalizeLeadMinutes(value: number | undefined): LeadMinutesOption {
   if (
     value === 15 ||
@@ -175,101 +177,108 @@ export function usePushNotifications() {
     if (!configured || !userId || schemaMissing) return;
 
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`drvet-push-${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `recipient_id=eq.${userId}`,
-        },
-        (payload) => {
-          const item = payload.new as PushNotificationItem;
-          setNotifications((current) => {
-            if (current.some((existing) => existing.id === item.id)) {
-              return current;
-            }
-            return [item, ...current].slice(0, 50);
-          });
+    const channelName = `drvet-push-${userId}-${++pushRealtimeChannelSeq}-${Date.now()}`;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-          const tag = `realtime-${item.id}`;
-          if (!shownLocalTagsRef.current.has(tag)) {
-            shownLocalTagsRef.current.add(tag);
-            const allowByKind =
-              item.kind === 'vet_queue_new' ||
-              item.kind === 'vet_agenda_reminder' ||
-              item.kind === 'vet_agenda_summary'
-                ? preferences.notifyQueue
-                : item.kind === 'appointment_reminder' ||
-                    item.kind === 'appointment_confirmed' ||
-                    item.kind === 'appointment_cancelled'
-                  ? preferences.notifyAppointments
-                  : true;
-            if (allowByKind) {
-              void showLocalServiceWorkerNotification({
-                title: item.title,
-                body: item.body,
-                url: item.action_url,
-                tag,
-              });
+    try {
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_id=eq.${userId}`,
+          },
+          (payload) => {
+            const item = payload.new as PushNotificationItem;
+            setNotifications((current) => {
+              if (current.some((existing) => existing.id === item.id)) {
+                return current;
+              }
+              return [item, ...current].slice(0, 50);
+            });
+
+            const tag = `realtime-${item.id}`;
+            if (!shownLocalTagsRef.current.has(tag)) {
+              shownLocalTagsRef.current.add(tag);
+              const allowByKind =
+                item.kind === 'vet_queue_new' ||
+                item.kind === 'vet_agenda_reminder' ||
+                item.kind === 'vet_agenda_summary'
+                  ? preferences.notifyQueue
+                  : item.kind === 'appointment_reminder' ||
+                      item.kind === 'appointment_confirmed' ||
+                      item.kind === 'appointment_cancelled'
+                    ? preferences.notifyAppointments
+                    : true;
+              if (allowByKind) {
+                void showLocalServiceWorkerNotification({
+                  title: item.title,
+                  body: item.body,
+                  url: item.action_url,
+                  tag,
+                });
+              }
             }
-          }
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'notifications',
-          filter: `recipient_id=eq.${userId}`,
-        },
-        (payload) => {
-          const updated = payload.new as PushNotificationItem;
-          setNotifications((current) =>
-            current.map((item) => (item.id === updated.id ? updated : item)),
-          );
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'appointments',
-          filter: `veterinarian_id=eq.${userId}`,
-        },
-        () => {
-          void fetchNotifications(false)
-            .then((result) => {
-              if (!result.schemaMissing) {
-                setNotifications(result.notifications);
-              }
-            })
-            .catch(() => null);
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'appointments',
-          filter: `tutor_id=eq.${userId}`,
-        },
-        () => {
-          void fetchNotifications(false)
-            .then((result) => {
-              if (!result.schemaMissing) {
-                setNotifications(result.notifications);
-              }
-            })
-            .catch(() => null);
-        },
-      )
-      .subscribe();
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'notifications',
+            filter: `recipient_id=eq.${userId}`,
+          },
+          (payload) => {
+            const updated = payload.new as PushNotificationItem;
+            setNotifications((current) =>
+              current.map((item) => (item.id === updated.id ? updated : item)),
+            );
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'appointments',
+            filter: `veterinarian_id=eq.${userId}`,
+          },
+          () => {
+            void fetchNotifications(false)
+              .then((result) => {
+                if (!result.schemaMissing) {
+                  setNotifications(result.notifications);
+                }
+              })
+              .catch(() => null);
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'appointments',
+            filter: `tutor_id=eq.${userId}`,
+          },
+          () => {
+            void fetchNotifications(false)
+              .then((result) => {
+                if (!result.schemaMissing) {
+                  setNotifications(result.notifications);
+                }
+              })
+              .catch(() => null);
+          },
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
 
     const intervalId = window.setInterval(() => {
       void refresh(true);
@@ -277,7 +286,9 @@ export function usePushNotifications() {
 
     return () => {
       window.clearInterval(intervalId);
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel).catch(() => null);
+      }
     };
   }, [
     configured,
