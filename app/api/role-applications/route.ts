@@ -27,7 +27,9 @@ export async function POST(request: NextRequest) {
     return applyRateLimitHeadersToResponse(
       NextResponse.json(
         {
-          error: 'Dados de credenciamento inválidos.',
+          error:
+            parsed.error.issues[0]?.message ??
+            'Dados de credenciamento inválidos.',
           details: parsed.error.flatten(),
         },
         { status: 400 },

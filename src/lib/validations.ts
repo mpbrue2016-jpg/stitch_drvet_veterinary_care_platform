@@ -89,8 +89,11 @@ export const avatarPathSchema = z
   );
 
 export const registerVeterinarianSchema = z.object({
-  organization_id: z.string().min(1, 'Selecione uma organização.'),
-  user_id: z.string().trim().min(3, 'Informe o ID da conta do profissional.'),
+  organization_id: z.string().uuid('Selecione uma organização válida.'),
+  user_id: z
+    .string()
+    .trim()
+    .uuid('Informe um ID de conta (UUID) válido do profissional.'),
   registration_number: z
     .string()
     .trim()
@@ -100,7 +103,8 @@ export const registerVeterinarianSchema = z.object({
     .string()
     .trim()
     .length(2, 'A UF do registro deve ter exatamente 2 letras.')
-    .transform((val) => val.toUpperCase()),
+    .transform((val) => val.toUpperCase())
+    .refine((val) => /^[A-Z]{2}$/.test(val), 'UF do CRMV deve conter apenas 2 letras.'),
   specialty: z.string().trim().max(120, 'Especialidade deve ter até 120 caracteres.').optional(),
   avatar_path: avatarPathSchema.nullable().optional(),
 });
@@ -268,12 +272,12 @@ export const roleApplicationSchema = z.object({
     .string()
     .trim()
     .min(2, 'Informe o nome da clínica, consultório ou empresa.')
-    .max(140),
+    .max(120, 'Nome da clínica ou empresa deve ter até 120 caracteres.'),
   document_id: z
     .string()
     .trim()
     .min(2, 'Informe o CRMV (veterinário) ou CNPJ (parceiro).')
-    .max(32),
+    .max(32, 'Documento deve ter até 32 caracteres.'),
   registration_region: z.string().trim().max(2).nullable().optional(),
   specialty: z.string().trim().max(120).nullable().optional(),
   city: z.string().trim().max(80).nullable().optional(),

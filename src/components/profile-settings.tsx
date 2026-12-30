@@ -24,7 +24,11 @@ import {
   Skeleton,
   Toast,
 } from '@/components/ui';
-import { updateProfileSchema } from '@/lib/validations';
+import {
+  strictRoleApplicationSchema,
+  updateProfileSchema,
+  vetProfileSettingsSchema,
+} from '@/lib/validations';
 import {
   atualizarPerfilAtual,
   buscarPerfilAtual,
@@ -295,19 +299,25 @@ export function ProfileSettings() {
     setErrorMessage('');
     setNotice('');
     const numericFee = Number(feeBrl.replace(',', '.'));
-    if (!Number.isFinite(numericFee) || numericFee < 20) {
-      setErrorMessage('Informe um valor de consulta válido (mínimo R$ 20,00).');
+    const parsedVet = vetProfileSettingsSchema.safeParse({
+      consultation_fee_cents: Number.isFinite(numericFee)
+        ? Math.round(numericFee * 100)
+        : -1,
+      bio: vetBio.trim() || null,
+      is_online_now: isOnlineNow,
+      avatar_path: vetAvatarPath.trim() || null,
+    });
+    if (!parsedVet.success) {
+      setErrorMessage(
+        parsedVet.error.issues[0]?.message ??
+          'Informe um valor de consulta válido (entre R$ 10,00 e R$ 5.000,00).',
+      );
       return;
     }
 
     setSavingVet(true);
     try {
-      await atualizarMeuPerfilVeterinario({
-        consultation_fee_cents: Math.round(numericFee * 100),
-        bio: vetBio.trim() || null,
-        is_online_now: isOnlineNow,
-        avatar_path: vetAvatarPath.trim() || null,
-      });
+      await atualizarMeuPerfilVeterinario(parsedVet.data);
       setNotice('Configurações públicas e foto do consultório atualizadas.');
       await loadProfileData();
     } catch (error) {
@@ -325,28 +335,37 @@ export function ProfileSettings() {
     event.preventDefault();
     setErrorMessage('');
     setNotice('');
-    if (reqOrgName.trim().length < 2 || reqDocumentId.trim().length < 4) {
-      setErrorMessage('Preencha o nome da clínica/loja e o número do CRMV ou CNPJ.');
+
+    const parsedApp = strictRoleApplicationSchema.safeParse({
+      requested_role: reqRole,
+      organization_name: reqOrgName.trim(),
+      document_id: reqDocumentId.trim(),
+      registration_region:
+        reqRole === 'veterinarian' ? reqRegion.trim().toUpperCase() : null,
+      specialty:
+        reqRole === 'veterinarian' ? reqSpecialty.trim() || null : null,
+      city: reqCity.trim() || null,
+      state: reqState.trim() ? reqState.trim().toUpperCase() : null,
+      avatar_path:
+        reqRole === 'veterinarian' ? reqAvatarPath.trim() || null : null,
+    });
+    if (!parsedApp.success) {
+      setErrorMessage(
+        parsedApp.error.issues[0]?.message ??
+          'Confira os dados obrigatórios do credenciamento.',
+      );
       return;
     }
 
     setSubmittingApp(true);
     try {
-      const { application } = await enviarSolicitacaoPerfil({
-        requested_role: reqRole,
-        organization_name: reqOrgName,
-        document_id: reqDocumentId,
-        registration_region: reqRole === 'veterinarian' ? reqRegion : null,
-        specialty: reqRole === 'veterinarian' ? reqSpecialty : null,
-        city: reqCity || null,
-        state: reqState || null,
-        avatar_path:
-          reqRole === 'veterinarian' ? reqAvatarPath.trim() || null : null,
-      });
+      const { application } = await enviarSolicitacaoPerfil(parsedApp.data);
       setApplications((current) => [application, ...current]);
       setReqOrgName('');
       setReqDocumentId('');
       setReqSpecialty('');
+      setReqCity('');
+      setReqState('');
       setReqAvatarPath('');
       setNotice(
         'Solicitação de credenciamento enviada! O administrador analisará seus dados em breve.',
@@ -608,6 +627,7 @@ export function ProfileSettings() {
                         ? 'Nome da clínica / consultório'
                         : 'Nome fantasia da loja'
                     }
+                    maxLength={120}
                     name="reqOrgName"
                     onChange={(e) => setReqOrgName(e.target.value)}
                     placeholder={
@@ -620,6 +640,7 @@ export function ProfileSettings() {
                   />
                   <Input
                     label={reqRole === 'veterinarian' ? 'Número CRMV' : 'CNPJ'}
+                    maxLength={32}
                     name="reqDocumentId"
                     onChange={(e) => setReqDocumentId(e.target.value)}
                     placeholder={
@@ -641,6 +662,7 @@ export function ProfileSettings() {
                   ) : (
                     <Input
                       label="Cidade"
+                      maxLength={80}
                       name="reqCity"
                       onChange={(e) => setReqCity(e.target.value)}
                       placeholder="São Paulo"
@@ -652,6 +674,7 @@ export function ProfileSettings() {
                       <div className="sm:col-span-2">
                         <Input
                           label="Especialidade principal"
+                          maxLength={120}
                           name="reqSpecialty"
                           onChange={(e) => setReqSpecialty(e.target.value)}
                           placeholder="Ex.: Clínica Geral, Dermatologia, Medicina Felina"

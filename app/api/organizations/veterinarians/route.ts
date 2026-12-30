@@ -11,10 +11,14 @@ import { avatarPathSchema, vetProfileSettingsSchema } from '@/lib/validations';
 
 const registerVeterinarianSchema = z
   .object({
-    organization_id: z.string().uuid(),
-    user_id: z.string().uuid(),
-    registration_number: z.string().trim().min(1).max(32),
-    registration_region: z.string().regex(/^[A-Z]{2}$/),
+    organization_id: z.string().uuid('Organização inválida.'),
+    user_id: z.string().uuid('ID de usuário (UUID) inválido.'),
+    registration_number: z.string().trim().min(2, 'Informe o número do CRMV.').max(32),
+    registration_region: z
+      .string()
+      .trim()
+      .transform((val) => val.toUpperCase())
+      .refine((val) => /^[A-Z]{2}$/.test(val), 'UF do CRMV deve ter 2 letras.'),
     specialty: z.string().trim().max(120).nullable().optional(),
     avatar_path: avatarPathSchema.nullable().optional(),
   })
@@ -41,7 +45,11 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return applyRateLimitHeadersToResponse(
       NextResponse.json(
-        { error: 'Informe organização, usuário e registro profissional válidos.' },
+        {
+          error:
+            parsed.error.issues[0]?.message ??
+            'Informe organização, usuário e registro profissional válidos.',
+        },
         { status: 400 },
       ),
       rateLimit,
@@ -111,7 +119,7 @@ export async function POST(request: NextRequest) {
   return applyRateLimitHeadersToResponse(
     NextResponse.json(
       {
-        status: 'pending_approval',
+        status: 'pending',
         professional: professional ?? {
           organization_id: parsed.data.organization_id,
           user_id: parsed.data.user_id,
@@ -119,7 +127,7 @@ export async function POST(request: NextRequest) {
           registration_region: parsed.data.registration_region,
           specialty: parsed.data.specialty ?? null,
           avatar_path: parsed.data.avatar_path ?? null,
-          status: 'pending_approval',
+          status: 'pending',
           created_at: new Date().toISOString(),
         },
       },
@@ -218,7 +226,12 @@ export async function PUT(request: NextRequest) {
   if (!parsed.success) {
     return applyRateLimitHeadersToResponse(
       NextResponse.json(
-        { error: 'Dados do perfil profissional inválidos.', details: parsed.error.flatten() },
+        {
+          error:
+            parsed.error.issues[0]?.message ??
+            'Dados do perfil profissional inválidos.',
+          details: parsed.error.flatten(),
+        },
         { status: 400 },
       ),
       rateLimit,
