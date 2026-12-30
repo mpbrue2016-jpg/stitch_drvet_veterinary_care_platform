@@ -36,6 +36,40 @@ const adminActionBodySchema = z.discriminatedUnion('action', [
       payload: saveIntegrationConfigSchema,
     })
     .strict(),
+  z
+    .object({
+      action: z.literal('toggle_partner_listing'),
+      payload: z
+        .object({
+          partnerId: z.string().uuid(),
+          active: z.boolean(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('toggle_ad_campaign'),
+      payload: z
+        .object({
+          campaignId: z.string().uuid(),
+          status: z.enum(['active', 'paused']),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('toggle_vet_status'),
+      payload: z
+        .object({
+          organizationId: z.string().uuid(),
+          userId: z.string().uuid(),
+          status: z.enum(['approved', 'pending', 'suspended']),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 
 export async function POST(request: NextRequest) {
@@ -195,6 +229,124 @@ export async function POST(request: NextRequest) {
 
     return applyRateLimitHeadersToResponse(
       NextResponse.json({ application: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'toggle_partner_listing') {
+    const { partnerId, active } = parsed.data.payload;
+    const { data, error } = await supabase
+      .from('partner_listings')
+      .update({ active })
+      .eq('id', partnerId)
+      .select('id, trade_name, active')
+      .single();
+
+    if (error || !data) {
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Parceiro não encontrado.'),
+          'Não foi possível atualizar o status deste parceiro.',
+          400,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.partner_listing_toggled',
+      resource: 'partner_listings',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { partnerId, active },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ partner: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'toggle_ad_campaign') {
+    const { campaignId, status } = parsed.data.payload;
+    const { data, error } = await supabase
+      .from('ad_campaigns')
+      .update({ status })
+      .eq('id', campaignId)
+      .select('id, title, status')
+      .single();
+
+    if (error || !data) {
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Campanha não encontrada.'),
+          'Não foi possível atualizar o status desta campanha.',
+          400,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.ad_campaign_toggled',
+      resource: 'ad_campaigns',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { campaignId, status },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ campaign: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'toggle_vet_status') {
+    const { organizationId, userId, status } = parsed.data.payload;
+    const { data, error } = await supabase
+      .from('veterinarian_profiles')
+      .update({ status })
+      .eq('organization_id', organizationId)
+      .eq('user_id', userId)
+      .select('organization_id, user_id, status')
+      .single();
+
+    if (error || !data) {
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Perfil veterinário não encontrado.'),
+          'Não foi possível atualizar o status deste veterinário.',
+          400,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.vet_status_updated',
+      resource: 'veterinarian_profiles',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { organizationId, userId, status },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ veterinarian: data }),
       rateLimit,
     );
   }

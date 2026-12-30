@@ -21,7 +21,7 @@ export default async function LoginPage({
       initialConfirmRequired={params.confirm_email === 'required'}
       initialEmail={params.email ?? ''}
       initialErrorCode={params.error ?? ''}
-      initialNext={params.next ?? '/agendamento'}
+      initialNext={params.next ?? ''}
       initialPublicConfig={publicConfig}
     />
   );
