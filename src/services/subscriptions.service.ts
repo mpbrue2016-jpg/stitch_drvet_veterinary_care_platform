@@ -16,16 +16,40 @@ export async function listarPlanosClube(): Promise<{
     const { data, error } = await supabase
       .from('subscription_plans')
       .select(
-        'id, slug, name, description, price_cents, interval, discount_percent, benefits, active',
+        'id, slug, name, description, price_cents, interval, discount_percent, benefits, active, partner_listing_id',
       )
       .eq('active', true)
       .order('price_cents', { ascending: true });
 
     if (error) throw error;
 
+    const rows = data ?? [];
+    const partnerIds = Array.from(
+      new Set(
+        rows
+          .map((plan) => plan.partner_listing_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    let partnerNameById = new Map<string, string>();
+    if (partnerIds.length > 0) {
+      const { data: partners } = await supabase
+        .from('partner_listings')
+        .select('id, trade_name, city, state')
+        .in('id', partnerIds);
+      partnerNameById = new Map(
+        (partners ?? []).map((p) => [p.id, `${p.trade_name} (${p.city}/${p.state})`]),
+      );
+    }
+
     return {
-      plans: (data ?? []).map((plan) => ({
+      plans: rows.map((plan) => ({
         ...plan,
+        partner_listing_id: plan.partner_listing_id ?? null,
+        partner_name: plan.partner_listing_id
+          ? partnerNameById.get(plan.partner_listing_id) ?? 'Parceiro Credenciado DrVet'
+          : null,
         benefits: Array.isArray(plan.benefits)
           ? plan.benefits.map((item) => String(item))
           : [],

@@ -256,6 +256,13 @@ export function SubscriptionsClub() {
                         key={plan.id}
                         title={plan.name}
                       >
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          <Badge variant={plan.partner_listing_id ? 'info' : 'neutral'}>
+                            {plan.partner_name
+                              ? `Plano Parceiro · ${plan.partner_name}`
+                              : 'Clube DrVet Oficial'}
+                          </Badge>
+                        </div>
                         <div className="flex items-baseline justify-between gap-2">
                           <p className="text-2xl font-extrabold text-[#006b57]">
                             {brl.format(plan.price_cents / 100)}

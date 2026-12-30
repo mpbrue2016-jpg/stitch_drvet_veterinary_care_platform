@@ -168,6 +168,13 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     stitchScope: 'Segurança de RPCs, Push/Notificações & Performance de Agenda',
     tables: ['push_subscriptions', 'notifications', 'appointments'],
   },
+  {
+    order: 20,
+    filename: '20261230000100_pricing_governance_admin_and_specialties.sql',
+    title: 'Governança de Preços (Clínico Geral Admin, Especialistas & Planos de Parceiros)',
+    stitchScope: 'Painel Admin Master (/admin), Painel Veterinário (/painel/veterinario) e Planos (/assinaturas)',
+    tables: ['platform_pricing_settings', 'veterinarian_profiles', 'subscription_plans'],
+  },
 ];
 
 export const DRVET_ALL_TABLES: string[] = Array.from(

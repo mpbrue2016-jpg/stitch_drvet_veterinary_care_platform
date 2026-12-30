@@ -414,6 +414,13 @@ export function ProfileSettings() {
   const isApprovedVet =
     profile?.role === 'veterinarian' ||
     vetRecords.some((v) => v.status === 'approved');
+  const primaryApprovedVet =
+    vetRecords.find((v) => v.status === 'approved') ?? vetRecords[0];
+  const isGeneralPractitionerVet =
+    primaryApprovedVet?.is_general_practitioner !== false;
+  const pendingApplications = applications.filter(
+    (app) => app.status === 'pending',
+  );
   const vetAvatarPreviewUrl = obterUrlPublicaStorage('vet-avatars', vetAvatarPath);
   const reqAvatarPreviewUrl = obterUrlPublicaStorage('vet-avatars', reqAvatarPath);
 
@@ -447,6 +454,20 @@ export function ProfileSettings() {
           onDismiss={() => setNotice('')}
           variant="success"
         />
+      )}
+
+      {!loading && pendingApplications.length > 0 && (
+        <div
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+          role="status"
+        >
+          <p className="font-extrabold">
+            Cadastro em análise — aguardando autorização do Administrador Master
+          </p>
+          <p className="mt-1 text-xs text-amber-900">
+            Recebemos sua solicitação de credenciamento ({pendingApplications[0].organization_name}). Assim que o Administrador Master aprovar seu cadastro, o acesso completo ao painel profissional ou parceiro será liberado automaticamente.
+          </p>
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -576,14 +597,26 @@ export function ProfileSettings() {
                     </div>
                   </div>
 
-                  <Input
-                    label="Valor da teleconsulta (R$)"
-                    name="feeBrl"
-                    onChange={(e) => setFeeBrl(e.target.value)}
-                    placeholder="180.00"
-                    required
-                    value={feeBrl}
-                  />
+                  <div>
+                    <Input
+                      disabled={isGeneralPractitionerVet}
+                      label={
+                        isGeneralPractitionerVet
+                          ? 'Valor da teleconsulta — Clínico Geral (definido pelo Admin Master)'
+                          : 'Valor da teleconsulta especializada (R$)'
+                      }
+                      name="feeBrl"
+                      onChange={(e) => setFeeBrl(e.target.value)}
+                      placeholder="180.00"
+                      required
+                      value={feeBrl}
+                    />
+                    <p className="mt-1 text-xs text-slate-600">
+                      {isGeneralPractitionerVet
+                        ? 'Para Clínico Geral, o valor oficial é definido pelo Administrador Master. Para demais especialidades, o próprio veterinário informa seu valor aqui ou no Painel do Veterinário.'
+                        : 'Você também pode ajustar seu valor a qualquer momento diretamente no Painel do Veterinário.'}
+                    </p>
+                  </div>
                   <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                     Mini-bio profissional
                     <textarea

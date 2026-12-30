@@ -75,6 +75,7 @@ export interface VeterinarianProfile {
   specialty: string | null;
   status: ProfessionalStatus;
   consultation_fee_cents?: number;
+  is_general_practitioner?: boolean;
   bio?: string | null;
   is_online_now?: boolean;
   avatar_path?: string | null;
@@ -90,6 +91,7 @@ export interface PublicVeterinarian {
   registration_region: string;
   specialty: string | null;
   consultation_fee_cents: number;
+  is_general_practitioner?: boolean;
   bio: string | null;
   is_online_now: boolean;
   open_slots_count: number;
@@ -311,6 +313,8 @@ export interface SubscriptionPlan {
   discount_percent: number;
   benefits: string[];
   active: boolean;
+  partner_listing_id?: string | null;
+  partner_name?: string | null;
 }
 
 export interface PetSubscription {

@@ -121,6 +121,7 @@ export interface Database {
           specialty: string | null;
           status: ProfessionalStatus;
           consultation_fee_cents: number;
+          is_general_practitioner: boolean;
           bio: string | null;
           is_online_now: boolean;
           avatar_path: string | null;
@@ -135,9 +136,26 @@ export interface Database {
           specialty?: string | null;
           status?: ProfessionalStatus;
           consultation_fee_cents?: number;
+          is_general_practitioner?: boolean;
           bio?: string | null;
           is_online_now?: boolean;
           avatar_path?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
+      platform_pricing_settings: Table<
+        {
+          id: number;
+          general_practitioner_fee_cents: number;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: number;
+          general_practitioner_fee_cents: number;
+          updated_by?: string | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -511,6 +529,7 @@ export interface Database {
           discount_percent: number;
           benefits: Json;
           active: boolean;
+          partner_listing_id: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -524,6 +543,7 @@ export interface Database {
           discount_percent?: number;
           benefits?: Json;
           active?: boolean;
+          partner_listing_id?: string | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -1169,11 +1189,26 @@ export interface Database {
           registration_region: string;
           specialty: string | null;
           consultation_fee_cents: number;
+          is_general_practitioner: boolean;
           bio: string | null;
           is_online_now: boolean;
           open_slots_count: number;
           avatar_path: string | null;
         }[];
+      };
+      admin_update_general_practitioner_fee: {
+        Args: {
+          target_fee_cents: number;
+        };
+        Returns: Database['public']['Tables']['platform_pricing_settings']['Row'];
+      };
+      admin_set_vet_pricing_tier: {
+        Args: {
+          target_organization: string;
+          target_user: string;
+          target_is_gp: boolean;
+        };
+        Returns: Database['public']['Tables']['veterinarian_profiles']['Row'];
       };
       update_my_vet_profile: {
         Args: {

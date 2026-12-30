@@ -18,16 +18,21 @@ import {
   AdminOverviewTab,
   AdminPartnersAdsTab,
   AdminPetsTutorsTab,
+  AdminPricingPlansTab,
   AdminVetsTab,
 } from '@/components/admin-master-sections';
 import {
   alternarStatusCampanhaAdmin,
   alternarStatusParceiroAdmin,
+  atualizarPlanoAssinaturaAdmin,
   atualizarRoleUsuarioAdmin,
   atualizarStatusVeterinarioAdmin,
+  atualizarValorClinicoGeralAdmin,
   avaliarSolicitacaoPerfil,
   buscarProntidaoMvpAdmin,
   buscarVisaoGeralAdmin,
+  criarPlanoAssinaturaAdmin,
+  definirCategoriaPrecoVetAdmin,
   listarIntegracoes,
   listarSolicitacoesPerfil,
   listarUsuariosAdmin,
@@ -279,6 +284,106 @@ export function AdminConsole() {
     }
   }
 
+  async function handleUpdateGpFee(feeCents: number) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await atualizarValorClinicoGeralAdmin(feeCents);
+      setNotice(
+        `Valor oficial de Clínico Geral atualizado para ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(feeCents / 100)} e aplicado a todos os clínicos gerais.`,
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Erro ao atualizar valor de Clínico Geral.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleChangeVetPricingTier(
+    organizationId: string,
+    userId: string,
+    isGeneralPractitioner: boolean,
+  ) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await definirCategoriaPrecoVetAdmin({
+        organizationId,
+        userId,
+        isGeneralPractitioner,
+      });
+      setNotice(
+        isGeneralPractitioner
+          ? 'Veterinário definido como Clínico Geral (preço oficial controlado pelo Admin Master).'
+          : 'Veterinário liberado como Especialista (pode definir o próprio valor no Painel do Veterinário).',
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Erro ao alterar categoria de preço do veterinário.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreatePlan(input: {
+    name: string;
+    description: string;
+    priceCents: number;
+    interval: 'monthly' | 'annual';
+    discountPercent: number;
+    benefits: string[];
+    partnerListingId?: string | null;
+    active?: boolean;
+  }) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await criarPlanoAssinaturaAdmin(input);
+      setNotice('Plano publicado com sucesso! Já está disponível para pagamento pelos tutores.');
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Erro ao criar plano.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpdatePlan(input: {
+    planId: string;
+    priceCents?: number;
+    discountPercent?: number;
+    active?: boolean;
+  }) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await atualizarPlanoAssinaturaAdmin(input);
+      setNotice('Plano atualizado com sucesso.');
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Erro ao atualizar plano.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleProbeIntegration(integrationId: string) {
     setTestingId(integrationId);
     setErrorMessage('');
@@ -415,7 +520,21 @@ export function AdminConsole() {
                     content: (
                       <AdminVetsTab
                         busy={busy}
+                        onChangeVetPricingTier={handleChangeVetPricingTier}
                         onChangeVetStatus={handleChangeVetStatus}
+                        overview={overview}
+                      />
+                    ),
+                  },
+                  {
+                    id: 'precos-planos',
+                    label: `Preços & Planos (${overview.subscriptionPlans.length})`,
+                    content: (
+                      <AdminPricingPlansTab
+                        busy={busy}
+                        onCreatePlan={handleCreatePlan}
+                        onUpdateGpFee={handleUpdateGpFee}
+                        onUpdatePlan={handleUpdatePlan}
                         overview={overview}
                       />
                     ),

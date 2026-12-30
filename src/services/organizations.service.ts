@@ -47,7 +47,7 @@ export async function listarOrganizacoesEVeterinarios(): Promise<{
       supabase
         .from('veterinarian_profiles')
         .select(
-          'organization_id, user_id, registration_number, registration_region, specialty, status, consultation_fee_cents, bio, is_online_now, avatar_path, created_at',
+          'organization_id, user_id, registration_number, registration_region, specialty, status, consultation_fee_cents, is_general_practitioner, bio, is_online_now, avatar_path, created_at',
         )
         .in('organization_id', organizationIds),
     ]);
@@ -186,7 +186,7 @@ export async function listarVeterinariosAprovados(): Promise<{
     const { data: professionals, error } = await supabase
       .from('veterinarian_profiles')
       .select(
-        'organization_id, user_id, registration_number, registration_region, specialty, status, consultation_fee_cents, bio, is_online_now, avatar_path, created_at',
+        'organization_id, user_id, registration_number, registration_region, specialty, status, consultation_fee_cents, is_general_practitioner, bio, is_online_now, avatar_path, created_at',
       )
       .eq('status', 'approved')
       .order('created_at', { ascending: false });

@@ -377,6 +377,23 @@ export interface AdminOverviewPayload {
     activeAdCampaigns: number;
     paidRevenueCents: number;
   };
+  pricingSettings: {
+    general_practitioner_fee_cents: number;
+    updated_at: string | null;
+  };
+  subscriptionPlans: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    description: string;
+    price_cents: number;
+    interval: 'monthly' | 'annual';
+    discount_percent: number;
+    benefits: string[];
+    active: boolean;
+    partner_listing_id: string | null;
+    partner_name: string | null;
+  }>;
   tutors: Array<{
     id: string;
     display_name: string;
@@ -398,6 +415,7 @@ export interface AdminOverviewPayload {
     specialty: string | null;
     status: 'pending' | 'approved' | 'suspended';
     consultation_fee_cents: number;
+    is_general_practitioner?: boolean;
     is_online_now: boolean;
     appointments_count: number;
   }>;
@@ -530,6 +548,98 @@ export async function atualizarStatusVeterinarioAdmin(input: {
   if (!response.ok) {
     throw new Error(
       payload.error || 'Não foi possível atualizar o status do veterinário.',
+    );
+  }
+}
+
+export async function atualizarValorClinicoGeralAdmin(feeCents: number) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'update_gp_fee',
+      payload: { feeCents },
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível atualizar o valor oficial de Clínico Geral.',
+    );
+  }
+}
+
+export async function definirCategoriaPrecoVetAdmin(input: {
+  organizationId: string;
+  userId: string;
+  isGeneralPractitioner: boolean;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'set_vet_pricing_tier',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error ||
+        'Não foi possível atualizar a regra de precificação deste veterinário.',
+    );
+  }
+}
+
+export async function criarPlanoAssinaturaAdmin(input: {
+  name: string;
+  description: string;
+  priceCents: number;
+  interval: 'monthly' | 'annual';
+  discountPercent: number;
+  benefits: string[];
+  partnerListingId?: string | null;
+  active?: boolean;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'create_subscription_plan',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível criar o plano de assinatura.',
+    );
+  }
+}
+
+export async function atualizarPlanoAssinaturaAdmin(input: {
+  planId: string;
+  name?: string;
+  description?: string;
+  priceCents?: number;
+  interval?: 'monthly' | 'annual';
+  discountPercent?: number;
+  benefits?: string[];
+  partnerListingId?: string | null;
+  active?: boolean;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'update_subscription_plan',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível atualizar o plano de assinatura.',
     );
   }
 }

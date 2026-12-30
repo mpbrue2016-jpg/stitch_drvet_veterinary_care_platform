@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { logAuditEvent } from '@/lib/logging/audit';
+import type { Database } from '@/types/database';
 import {
   persistServerAuditLog,
   recordRoleApplicationNotificationOutbox,
@@ -70,7 +71,76 @@ const adminActionBodySchema = z.discriminatedUnion('action', [
         .strict(),
     })
     .strict(),
+  z
+    .object({
+      action: z.literal('update_gp_fee'),
+      payload: z
+        .object({
+          feeCents: z.number().int().min(1000).max(500000),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('set_vet_pricing_tier'),
+      payload: z
+        .object({
+          organizationId: z.string().uuid(),
+          userId: z.string().uuid(),
+          isGeneralPractitioner: z.boolean(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('create_subscription_plan'),
+      payload: z
+        .object({
+          name: z.string().trim().min(2).max(120),
+          description: z.string().trim().min(4).max(400),
+          priceCents: z.number().int().min(100).max(5000000),
+          interval: z.enum(['monthly', 'annual']),
+          discountPercent: z.number().int().min(0).max(100),
+          benefits: z.array(z.string().trim().min(1).max(160)).max(12),
+          partnerListingId: z.string().uuid().nullable().optional(),
+          active: z.boolean().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('update_subscription_plan'),
+      payload: z
+        .object({
+          planId: z.string().uuid(),
+          name: z.string().trim().min(2).max(120).optional(),
+          description: z.string().trim().min(4).max(400).optional(),
+          priceCents: z.number().int().min(100).max(5000000).optional(),
+          interval: z.enum(['monthly', 'annual']).optional(),
+          discountPercent: z.number().int().min(0).max(100).optional(),
+          benefits: z.array(z.string().trim().min(1).max(160)).max(12).optional(),
+          partnerListingId: z.string().uuid().nullable().optional(),
+          active: z.boolean().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
+
+function slugifyPlanName(name: string): string {
+  const base = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const suffix = Math.random().toString(36).slice(2, 6);
+  return `${base || 'plano'}-${suffix}`;
+}
 
 export async function POST(request: NextRequest) {
   const ctx = await requireProtectedApiContext(request, {
@@ -347,6 +417,198 @@ export async function POST(request: NextRequest) {
 
     return applyRateLimitHeadersToResponse(
       NextResponse.json({ veterinarian: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'update_gp_fee') {
+    const { feeCents } = parsed.data.payload;
+    const { data, error } = await supabase.rpc(
+      'admin_update_general_practitioner_fee',
+      { target_fee_cents: feeCents },
+    );
+
+    if (error || !data) {
+      const status = error?.code === '42501' ? 403 : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Falha ao atualizar valor de Clínico Geral.'),
+          'Não foi possível atualizar o valor oficial de Clínico Geral.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.gp_fee_updated',
+      resource: 'platform_pricing_settings',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { feeCents },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ pricingSettings: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'set_vet_pricing_tier') {
+    const { organizationId, userId, isGeneralPractitioner } = parsed.data.payload;
+    const { data, error } = await supabase.rpc('admin_set_vet_pricing_tier', {
+      target_organization: organizationId,
+      target_user: userId,
+      target_is_gp: isGeneralPractitioner,
+    });
+
+    if (error || !data) {
+      const status =
+        error?.code === 'P0002' ? 404 : error?.code === '42501' ? 403 : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Perfil veterinário não encontrado.'),
+          'Não foi possível alterar a categoria de preço deste veterinário.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.vet_pricing_tier_updated',
+      resource: 'veterinarian_profiles',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { organizationId, userId, isGeneralPractitioner },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ veterinarian: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'create_subscription_plan') {
+    const input = parsed.data.payload;
+    const { data, error } = await supabase
+      .from('subscription_plans')
+      .insert({
+        slug: slugifyPlanName(input.name),
+        name: input.name,
+        description: input.description,
+        price_cents: input.priceCents,
+        interval: input.interval,
+        discount_percent: input.discountPercent,
+        benefits: input.benefits,
+        partner_listing_id: input.partnerListingId ?? null,
+        active: input.active ?? true,
+      })
+      .select(
+        'id, slug, name, description, price_cents, interval, discount_percent, benefits, active, partner_listing_id',
+      )
+      .single();
+
+    if (error || !data) {
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Falha ao criar plano.'),
+          'Não foi possível criar o plano de assinatura.',
+          400,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.subscription_plan_created',
+      resource: 'subscription_plans',
+      action: 'create',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 201,
+      requestId,
+      metadata: {
+        planId: data.id,
+        priceCents: data.price_cents,
+        partnerListingId: data.partner_listing_id,
+      },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ plan: data }, { status: 201 }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'update_subscription_plan') {
+    const input = parsed.data.payload;
+    const updatePayload: Database['public']['Tables']['subscription_plans']['Update'] =
+      {};
+    if (input.name !== undefined) updatePayload.name = input.name;
+    if (input.description !== undefined) updatePayload.description = input.description;
+    if (input.priceCents !== undefined) updatePayload.price_cents = input.priceCents;
+    if (input.interval !== undefined) updatePayload.interval = input.interval;
+    if (input.discountPercent !== undefined) {
+      updatePayload.discount_percent = input.discountPercent;
+    }
+    if (input.benefits !== undefined) updatePayload.benefits = input.benefits;
+    if (input.partnerListingId !== undefined) {
+      updatePayload.partner_listing_id = input.partnerListingId;
+    }
+    if (input.active !== undefined) updatePayload.active = input.active;
+
+    const { data, error } = await supabase
+      .from('subscription_plans')
+      .update(updatePayload)
+      .eq('id', input.planId)
+      .select(
+        'id, slug, name, description, price_cents, interval, discount_percent, benefits, active, partner_listing_id',
+      )
+      .single();
+
+    if (error || !data) {
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Plano não encontrado.'),
+          'Não foi possível atualizar o plano de assinatura.',
+          400,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.subscription_plan_updated',
+      resource: 'subscription_plans',
+      action: 'update',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: {
+        planId: data.id,
+        priceCents: data.price_cents,
+        active: data.active,
+      },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ plan: data }),
       rateLimit,
     );
   }

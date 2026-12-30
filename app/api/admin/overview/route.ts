@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
     paymentsRes,
     commissionsRes,
     teleconsultationsRes,
+    pricingRes,
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest) {
     supabase
       .from('veterinarian_profiles')
       .select(
-        'user_id, organization_id, registration_number, registration_region, specialty, status, consultation_fee_cents, bio, is_online_now, avatar_path, created_at',
+        'user_id, organization_id, registration_number, registration_region, specialty, status, consultation_fee_cents, is_general_practitioner, bio, is_online_now, avatar_path, created_at',
       )
       .order('created_at', { ascending: false })
       .limit(200),
@@ -138,8 +139,11 @@ export async function GET(request: NextRequest) {
       .limit(200),
     supabase
       .from('subscription_plans')
-      .select('id, slug, name, price_cents, interval, discount_percent, active')
-      .limit(50),
+      .select(
+        'id, slug, name, description, price_cents, interval, discount_percent, benefits, active, partner_listing_id',
+      )
+      .order('price_cents', { ascending: true })
+      .limit(100),
     supabase
       .from('partner_listings')
       .select(
@@ -175,6 +179,11 @@ export async function GET(request: NextRequest) {
       )
       .order('created_at', { ascending: false })
       .limit(200),
+    supabase
+      .from('platform_pricing_settings')
+      .select('id, general_practitioner_fee_cents, updated_at')
+      .eq('id', 1)
+      .maybeSingle(),
   ]);
 
   const profiles = profilesRes.data ?? [];
@@ -193,10 +202,16 @@ export async function GET(request: NextRequest) {
   const paymentOrders = paymentsRes.data ?? [];
   const commissions = commissionsRes.data ?? [];
   const teleconsultations = teleconsultationsRes.data ?? [];
+  const pricingSettings = {
+    general_practitioner_fee_cents:
+      pricingRes.data?.general_practitioner_fee_cents ?? 14900,
+    updated_at: pricingRes.data?.updated_at ?? null,
+  };
 
   const profileById = new Map(profiles.map((p) => [p.id, p]));
   const orgById = new Map(organizations.map((o) => [o.id, o]));
   const planById = new Map(plans.map((pl) => [pl.id, pl]));
+  const partnerById = new Map(partnerRows.map((partner) => [partner.id, partner]));
 
   const appointmentsCountByVet = new Map<string, number>();
   for (const apt of appointments) {
@@ -293,6 +308,29 @@ export async function GET(request: NextRequest) {
     organization_name: orgById.get(ad.organization_id)?.name ?? 'Parceiro',
   }));
 
+  const subscriptionPlans = plans.map((plan) => {
+    const linkedPartner = plan.partner_listing_id
+      ? partnerById.get(plan.partner_listing_id)
+      : null;
+    return {
+      id: plan.id,
+      slug: plan.slug,
+      name: plan.name,
+      description: plan.description,
+      price_cents: plan.price_cents,
+      interval: plan.interval,
+      discount_percent: plan.discount_percent,
+      benefits: Array.isArray(plan.benefits)
+        ? plan.benefits.map((item) => String(item))
+        : [],
+      active: plan.active,
+      partner_listing_id: plan.partner_listing_id ?? null,
+      partner_name: linkedPartner
+        ? `${linkedPartner.trade_name} (${linkedPartner.city}/${linkedPartner.state})`
+        : null,
+    };
+  });
+
   const paidRevenueCents = paymentOrders
     .filter((o) => o.status === 'paid')
     .reduce((acc, o) => acc + (o.net_amount_cents ?? 0), 0);
@@ -318,6 +356,8 @@ export async function GET(request: NextRequest) {
         activeAdCampaigns: adCampaigns.filter((a) => a.status === 'active').length,
         paidRevenueCents,
       },
+      pricingSettings,
+      subscriptionPlans,
       tutors,
       veterinarians,
       pets,

@@ -14,6 +14,7 @@ import {
   Card,
   DemoNotice,
   EmptyState,
+  Input,
   MetricCard,
   PageHeader,
   Skeleton,
@@ -36,7 +37,10 @@ import {
 } from '@/lib/offline/vet-indexeddb';
 import { listarProntuarios } from '@/services/clinical-records.service';
 import { buscarResumoFinanceiro } from '@/services/commissions.service';
-import { listarOrganizacoesEVeterinarios } from '@/services/organizations.service';
+import {
+  atualizarMeuPerfilVeterinario,
+  listarOrganizacoesEVeterinarios,
+} from '@/services/organizations.service';
 import { registerPushServiceWorker } from '@/services/push.service';
 import { obterUrlPublicaStorage } from '@/services/storage.service';
 import { listarSessoesTeleconsulta } from '@/services/teleconsultations.service';
@@ -85,6 +89,9 @@ export function VetDashboard() {
   const [inProgressAppointmentIds, setInProgressAppointmentIds] = useState<string[]>([]);
   const [initialDailyGoal, setInitialDailyGoal] = useState<number | null>(null);
   const [showBiometricEnroll, setShowBiometricEnroll] = useState(false);
+  const [feeInputBrl, setFeeInputBrl] = useState('');
+  const [isOnlineToggle, setIsOnlineToggle] = useState(false);
+  const [savingFee, setSavingFee] = useState(false);
   const [loading, setLoading] = useState(configured);
   const [busyId, setBusyId] = useState('');
   const [offlineVetId, setOfflineVetId] = useState('');
@@ -126,9 +133,19 @@ export function VetDashboard() {
       setAppointments(appts.appointments);
       setAvailability(avail.availability);
       setFinance(fin);
-      setVetProfiles(
-        orgs.professionals.filter((item) => item.user_id === appts.currentUserId),
+      const myVetProfiles = orgs.professionals.filter(
+        (item) => item.user_id === appts.currentUserId,
       );
+      setVetProfiles(myVetProfiles);
+      const activeVet =
+        myVetProfiles.find((item) => item.status === 'approved') ??
+        myVetProfiles[0];
+      if (activeVet) {
+        setFeeInputBrl(
+          ((activeVet.consultation_fee_cents ?? 14900) / 100).toFixed(2),
+        );
+        setIsOnlineToggle(Boolean(activeVet.is_online_now));
+      }
       setBiometricsStatus(bio);
       const metadataGoal = Number(
         authUserRes.data?.user?.user_metadata?.daily_consultation_goal,
@@ -258,11 +275,61 @@ export function VetDashboard() {
   const openSlotsCount = availability.filter(
     (slot) => slot.is_available && !slot.is_blocked,
   ).length;
-  const primaryVet = vetProfiles[0];
+  const primaryVet = vetProfiles.find((item) => item.status === 'approved') ?? vetProfiles[0];
+  const isGeneralPractitioner = primaryVet?.is_general_practitioner !== false;
   const vetAvatarUrl = obterUrlPublicaStorage(
     'vet-avatars',
     primaryVet?.avatar_path ?? profile?.avatar_path,
   );
+
+  async function handleSaveConsultationFee(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    if (!primaryVet) return;
+    setErrorMessage('');
+    setNotice('');
+    const parsedNum = Number(feeInputBrl.trim().replace(',', '.'));
+    const cents = isGeneralPractitioner
+      ? primaryVet.consultation_fee_cents ?? 14900
+      : Math.round(parsedNum * 100);
+    if (!isGeneralPractitioner && (!Number.isFinite(parsedNum) || cents < 1000 || cents > 500000)) {
+      setErrorMessage(
+        'Informe um valor de consulta válido entre R$ 10,00 e R$ 5.000,00.',
+      );
+      return;
+    }
+    setSavingFee(true);
+    try {
+      const { professional } = await atualizarMeuPerfilVeterinario({
+        consultation_fee_cents: cents,
+        bio: primaryVet.bio ?? null,
+        is_online_now: isOnlineToggle,
+        avatar_path: primaryVet.avatar_path ?? null,
+      });
+      setVetProfiles((prev) =>
+        prev.map((item) =>
+          item.organization_id === professional.organization_id &&
+          item.user_id === professional.user_id
+            ? { ...item, ...professional }
+            : item,
+        ),
+      );
+      setNotice(
+        isGeneralPractitioner
+          ? 'Disponibilidade de plantão atualizada. O valor de Clínico Geral permanece gerenciado pelo Administrador Master.'
+          : `Valor da sua consulta especializada atualizado para ${formatCurrency(professional.consultation_fee_cents ?? cents)}.`,
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar o valor da consulta.',
+      );
+    } finally {
+      setSavingFee(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -373,6 +440,86 @@ export function VetDashboard() {
               Receitas Digitais →
             </Link>
           </div>
+        </div>
+      )}
+
+      {primaryVet && primaryVet.status !== 'approved' && (
+        <div
+          className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+          role="status"
+        >
+          <p className="font-extrabold">
+            Cadastro em avaliação pelo Administrador Master
+          </p>
+          <p className="mt-1 text-xs text-amber-900">
+            Seu credenciamento CRMV-{primaryVet.registration_region}{' '}
+            {primaryVet.registration_number} aguarda autorização administrativa para
+            liberar a vitrine pública e o recebimento de agendamentos.
+          </p>
+        </div>
+      )}
+
+      {primaryVet && primaryVet.status === 'approved' && (
+        <div className="mb-6">
+          <Card
+            description={
+              isGeneralPractitioner
+                ? 'Para médicos-veterinários Clínicos Gerais, o valor oficial da consulta é definido inicialmente pelo Administrador Master.'
+                : `Como especialista (${primaryVet.specialty ?? 'Especialidade'}), você define diretamente o valor da sua consulta exibido aos tutores.`
+            }
+            title="Valor da Consulta & Plantão"
+          >
+            <form
+              className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
+              onSubmit={(event) => void handleSaveConsultationFee(event)}
+            >
+              <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+                <div>
+                  <Input
+                    disabled={isGeneralPractitioner}
+                    id="vet-dashboard-fee"
+                    label={
+                      isGeneralPractitioner
+                        ? 'Valor oficial — Clínico Geral (R$)'
+                        : 'Valor da minha consulta especializada (R$)'
+                    }
+                    onChange={(event) => setFeeInputBrl(event.target.value)}
+                    placeholder="220.00"
+                    required
+                    value={
+                      isGeneralPractitioner
+                        ? ((primaryVet.consultation_fee_cents ?? 14900) / 100).toFixed(2)
+                        : feeInputBrl
+                    }
+                  />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Badge variant={isGeneralPractitioner ? 'info' : 'success'}>
+                      {isGeneralPractitioner
+                        ? 'Clínico Geral · Valor definido pelo Admin Master'
+                        : `Especialista (${primaryVet.specialty ?? 'Especialidade'}) · Preço próprio`}
+                    </Badge>
+                  </div>
+                </div>
+
+                <label className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-[#f6faff] px-3.5 text-sm font-semibold text-[#153b50]">
+                  <input
+                    checked={isOnlineToggle}
+                    onChange={(event) => setIsOnlineToggle(event.target.checked)}
+                    type="checkbox"
+                  />
+                  Plantão online ativo agora
+                </label>
+              </div>
+
+              <Button disabled={savingFee} type="submit" variant="secondary">
+                {savingFee
+                  ? 'Salvando...'
+                  : isGeneralPractitioner
+                    ? 'Atualizar plantão'
+                    : 'Salvar valor da consulta'}
+              </Button>
+            </form>
+          </Card>
         </div>
       )}
 

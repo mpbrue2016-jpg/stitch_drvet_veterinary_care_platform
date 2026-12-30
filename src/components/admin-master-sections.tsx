@@ -8,6 +8,7 @@ import {
   Card,
   EmptyState,
   Input,
+  Select,
 } from '@/components/ui';
 import type {
   AdminOverviewPayload,
@@ -637,6 +638,7 @@ export function AdminVetsTab({
   overview,
   busy,
   onChangeVetStatus,
+  onChangeVetPricingTier,
 }: {
   overview: AdminOverviewPayload;
   busy: boolean;
@@ -644,6 +646,11 @@ export function AdminVetsTab({
     organizationId: string,
     userId: string,
     status: 'approved' | 'pending' | 'suspended',
+  ) => Promise<void>;
+  onChangeVetPricingTier: (
+    organizationId: string,
+    userId: string,
+    isGeneralPractitioner: boolean,
   ) => Promise<void>;
 }) {
   const [search, setSearch] = useState('');
@@ -720,6 +727,15 @@ export function AdminVetsTab({
                     {vet.is_online_now && (
                       <Badge variant="success">Online agora</Badge>
                     )}
+                    <Badge
+                      variant={
+                        vet.is_general_practitioner === false ? 'success' : 'info'
+                      }
+                    >
+                      {vet.is_general_practitioner === false
+                        ? 'Especialista (Preço próprio)'
+                        : 'Clínico Geral (Preço Admin)'}
+                    </Badge>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
                     {vet.specialty ?? 'Clínica Geral'} · Clínica:{' '}
@@ -733,6 +749,23 @@ export function AdminVetsTab({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    className="min-h-9 px-3 text-xs"
+                    disabled={busy}
+                    onClick={() =>
+                      void onChangeVetPricingTier(
+                        vet.organization_id,
+                        vet.user_id,
+                        vet.is_general_practitioner === false,
+                      )
+                    }
+                    type="button"
+                    variant="outline"
+                  >
+                    {vet.is_general_practitioner === false
+                      ? 'Passar p/ Clínico Geral'
+                      : 'Liberar preço Especialista'}
+                  </Button>
                   {vet.status !== 'approved' && (
                     <Button
                       className="min-h-9 px-3 text-xs"
@@ -943,6 +976,401 @@ export function AdminPartnersAdsTab({
             ))}
           </ul>
         )}
+      </Card>
+    </div>
+  );
+}
+
+function parseBrlToCents(raw: string): number | null {
+  const cleaned = raw.trim().replace(/\s+/g, '').replace(',', '.');
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num * 100);
+}
+
+export function AdminPricingPlansTab({
+  overview,
+  busy,
+  onUpdateGpFee,
+  onCreatePlan,
+  onUpdatePlan,
+}: {
+  overview: AdminOverviewPayload;
+  busy: boolean;
+  onUpdateGpFee: (feeCents: number) => Promise<void>;
+  onCreatePlan: (input: {
+    name: string;
+    description: string;
+    priceCents: number;
+    interval: 'monthly' | 'annual';
+    discountPercent: number;
+    benefits: string[];
+    partnerListingId?: string | null;
+    active?: boolean;
+  }) => Promise<void>;
+  onUpdatePlan: (input: {
+    planId: string;
+    priceCents?: number;
+    discountPercent?: number;
+    active?: boolean;
+  }) => Promise<void>;
+}) {
+  const [gpFeeBrl, setGpFeeBrl] = useState(
+    (overview.pricingSettings.general_practitioner_fee_cents / 100).toFixed(2),
+  );
+  const [gpLocalError, setGpLocalError] = useState('');
+
+  const [planEdits, setPlanEdits] = useState<
+    Record<string, { priceBrl: string; discount: string }>
+  >(() =>
+    Object.fromEntries(
+      overview.subscriptionPlans.map((plan) => [
+        plan.id,
+        {
+          priceBrl: (plan.price_cents / 100).toFixed(2),
+          discount: String(plan.discount_percent),
+        },
+      ]),
+    ),
+  );
+
+  const [newPlanName, setNewPlanName] = useState('');
+  const [newPlanDesc, setNewPlanDesc] = useState('');
+  const [newPlanPriceBrl, setNewPlanPriceBrl] = useState('59.90');
+  const [newPlanInterval, setNewPlanInterval] = useState<'monthly' | 'annual'>(
+    'monthly',
+  );
+  const [newPlanDiscount, setNewPlanDiscount] = useState('15');
+  const [newPlanPartnerId, setNewPlanPartnerId] = useState('');
+  const [newPlanBenefits, setNewPlanBenefits] = useState(
+    'Desconto em teleconsultas\nBenefícios exclusivos na loja parceira',
+  );
+  const [planLocalError, setPlanLocalError] = useState('');
+
+  async function handleSaveGpFee(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setGpLocalError('');
+    const cents = parseBrlToCents(gpFeeBrl);
+    if (!cents || cents < 1000 || cents > 500000) {
+      setGpLocalError(
+        'Informe um valor válido entre R$ 10,00 e R$ 5.000,00.',
+      );
+      return;
+    }
+    await onUpdateGpFee(cents);
+  }
+
+  async function handleSavePlanPrice(planId: string) {
+    setPlanLocalError('');
+    const entry = planEdits[planId];
+    if (!entry) return;
+    const cents = parseBrlToCents(entry.priceBrl);
+    const discount = Number(entry.discount);
+    if (!cents || cents < 100 || cents > 5000000) {
+      setPlanLocalError('Informe um preço válido para o plano (mínimo R$ 1,00).');
+      return;
+    }
+    if (!Number.isInteger(discount) || discount < 0 || discount > 100) {
+      setPlanLocalError('O desconto deve ser um número inteiro entre 0 e 100%.');
+      return;
+    }
+    await onUpdatePlan({
+      planId,
+      priceCents: cents,
+      discountPercent: discount,
+    });
+  }
+
+  async function handleCreatePlanSubmit(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setPlanLocalError('');
+    const cents = parseBrlToCents(newPlanPriceBrl);
+    const discount = Number(newPlanDiscount);
+    if (!cents || cents < 100 || cents > 5000000) {
+      setPlanLocalError('Informe um valor válido para o novo plano.');
+      return;
+    }
+    if (!Number.isInteger(discount) || discount < 0 || discount > 100) {
+      setPlanLocalError('O desconto deve estar entre 0 e 100%.');
+      return;
+    }
+    const benefits = newPlanBenefits
+      .split(/\r?\n|;/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    await onCreatePlan({
+      name: newPlanName.trim(),
+      description: newPlanDesc.trim(),
+      priceCents: cents,
+      interval: newPlanInterval,
+      discountPercent: discount,
+      benefits,
+      partnerListingId: newPlanPartnerId || null,
+      active: true,
+    });
+    setNewPlanName('');
+    setNewPlanDesc('');
+    setNewPlanPartnerId('');
+  }
+
+  return (
+    <div className="grid gap-5">
+      <Card
+        title="Valor Oficial — Veterinário Clínico Geral"
+        description="Definido exclusivamente pelo Administrador Master. Ao salvar, todos os veterinários classificados como Clínico Geral passam a cobrar este valor automaticamente. Demais especialidades definem o próprio honorário no Painel do Veterinário."
+      >
+        <form
+          className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
+          onSubmit={(event) => void handleSaveGpFee(event)}
+        >
+          <div>
+            <Input
+              id="admin-gp-fee"
+              label="Valor da consulta — Clínico Geral (R$)"
+              onChange={(event) => setGpFeeBrl(event.target.value)}
+              placeholder="149.00"
+              required
+              value={gpFeeBrl}
+            />
+            <p className="mt-1.5 text-xs text-slate-600">
+              Valor vigente agora:{' '}
+              <strong className="text-[#087a68]">
+                {brl.format(
+                  overview.pricingSettings.general_practitioner_fee_cents / 100,
+                )}
+              </strong>
+              {overview.pricingSettings.updated_at
+                ? ` · Atualizado em ${formatDateTime(overview.pricingSettings.updated_at)}`
+                : ''}
+            </p>
+          </div>
+          <Button disabled={busy} type="submit" variant="secondary">
+            {busy ? 'Aplicando...' : 'Salvar valor Clínico Geral'}
+          </Button>
+        </form>
+        {gpLocalError && (
+          <p className="mt-3 text-xs font-semibold text-red-700" role="alert">
+            {gpLocalError}
+          </p>
+        )}
+      </Card>
+
+      <Card
+        title={`Planos de Parceiros & Clube DrVet (${overview.subscriptionPlans.length})`}
+        description="Defina e ajuste os valores dos planos dos Pet Shops/Farmácias parceiros e do Clube DrVet. Os planos ativos aparecem automaticamente para pagamento pelo tutor em Assinaturas."
+      >
+        {planLocalError && (
+          <p
+            className="mb-3 rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-800"
+            role="alert"
+          >
+            {planLocalError}
+          </p>
+        )}
+
+        {overview.subscriptionPlans.length === 0 ? (
+          <EmptyState
+            title="Nenhum plano cadastrado"
+            description="Crie o primeiro plano de parceiro ou Clube DrVet no formulário abaixo."
+          />
+        ) : (
+          <ul className="grid gap-3">
+            {overview.subscriptionPlans.map((plan) => {
+              const edit = planEdits[plan.id] ?? {
+                priceBrl: (plan.price_cents / 100).toFixed(2),
+                discount: String(plan.discount_percent),
+              };
+              return (
+                <li
+                  className="grid gap-3 rounded-2xl border border-slate-200 bg-[#f6faff] p-4"
+                  key={plan.id}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-[#153b50]">{plan.name}</p>
+                        <Badge
+                          variant={plan.partner_listing_id ? 'info' : 'neutral'}
+                        >
+                          {plan.partner_name
+                            ? `Parceiro: ${plan.partner_name}`
+                            : 'Clube DrVet'}
+                        </Badge>
+                        <Badge variant={plan.active ? 'success' : 'warning'}>
+                          {plan.active ? 'Ativo para tutores' : 'Pausado'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {plan.description} · Ciclo:{' '}
+                        <strong>
+                          {plan.interval === 'annual' ? 'Anual' : 'Mensal'}
+                        </strong>
+                      </p>
+                    </div>
+                    <Button
+                      className="min-h-9 px-3 text-xs"
+                      disabled={busy}
+                      onClick={() =>
+                        void onUpdatePlan({
+                          planId: plan.id,
+                          active: !plan.active,
+                        })
+                      }
+                      type="button"
+                      variant={plan.active ? 'outline' : 'secondary'}
+                    >
+                      {plan.active ? 'Pausar plano' : 'Ativar plano'}
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <Input
+                      id={`plan-price-${plan.id}`}
+                      label="Valor cobrado do tutor (R$)"
+                      onChange={(event) =>
+                        setPlanEdits((prev) => ({
+                          ...prev,
+                          [plan.id]: {
+                            ...edit,
+                            priceBrl: event.target.value,
+                          },
+                        }))
+                      }
+                      value={edit.priceBrl}
+                    />
+                    <Input
+                      id={`plan-discount-${plan.id}`}
+                      label="Desconto em consultas (%)"
+                      max={100}
+                      min={0}
+                      onChange={(event) =>
+                        setPlanEdits((prev) => ({
+                          ...prev,
+                          [plan.id]: {
+                            ...edit,
+                            discount: event.target.value,
+                          },
+                        }))
+                      }
+                      type="number"
+                      value={edit.discount}
+                    />
+                    <Button
+                      className="min-h-10 px-4 text-xs"
+                      disabled={busy}
+                      onClick={() => void handleSavePlanPrice(plan.id)}
+                      type="button"
+                      variant="primary"
+                    >
+                      Salvar valor
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <Card
+        title="Criar Novo Plano de Parceiro ou Clube DrVet"
+        description="Cadastre um plano exclusivo para um Pet Shop/Farmácia parceiro ou um novo plano preventivo oficial. O tutor poderá assinar e efetuar o pagamento imediatamente."
+      >
+        <form
+          className="grid gap-4 sm:grid-cols-2"
+          onSubmit={(event) => void handleCreatePlanSubmit(event)}
+        >
+          <Select
+            id="new-plan-partner"
+            label="Vincular a Parceiro (Pet Shop / Farmácia)"
+            onChange={(event) => setNewPlanPartnerId(event.target.value)}
+            value={newPlanPartnerId}
+          >
+            <option value="">
+              Plano Oficial Clube DrVet (sem parceiro específico)
+            </option>
+            {overview.partners.map((partner) => (
+              <option key={partner.id} value={partner.id}>
+                {partner.trade_name} — {partner.city}/{partner.state} (
+                {partner.kind === 'pharmacy' ? 'Farmácia' : 'Pet Shop'})
+              </option>
+            ))}
+          </Select>
+
+          <Input
+            id="new-plan-name"
+            label="Nome do plano"
+            maxLength={120}
+            onChange={(event) => setNewPlanName(event.target.value)}
+            placeholder="Ex.: Plano Pet Shop Amigo Fiel"
+            required
+            value={newPlanName}
+          />
+
+          <div className="sm:col-span-2">
+            <Input
+              id="new-plan-desc"
+              label="Descrição do plano"
+              maxLength={400}
+              onChange={(event) => setNewPlanDesc(event.target.value)}
+              placeholder="Ex.: Benefícios exclusivos no pet shop parceiro + desconto em teleconsultas DrVet."
+              required
+              value={newPlanDesc}
+            />
+          </div>
+
+          <Input
+            id="new-plan-price"
+            label="Valor do plano (R$)"
+            onChange={(event) => setNewPlanPriceBrl(event.target.value)}
+            placeholder="59.90"
+            required
+            value={newPlanPriceBrl}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              id="new-plan-interval"
+              label="Ciclo"
+              onChange={(event) =>
+                setNewPlanInterval(event.target.value as 'monthly' | 'annual')
+              }
+              value={newPlanInterval}
+            >
+              <option value="monthly">Mensal</option>
+              <option value="annual">Anual</option>
+            </Select>
+
+            <Input
+              id="new-plan-discount"
+              label="Desconto (%)"
+              max={100}
+              min={0}
+              onChange={(event) => setNewPlanDiscount(event.target.value)}
+              required
+              type="number"
+              value={newPlanDiscount}
+            />
+          </div>
+
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+            Benefícios incluídos (um por linha)
+            <textarea
+              className="min-h-20 rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal"
+              onChange={(event) => setNewPlanBenefits(event.target.value)}
+              value={newPlanBenefits}
+            />
+          </label>
+
+          <div className="flex justify-end sm:col-span-2">
+            <Button disabled={busy} type="submit" variant="secondary">
+              {busy ? 'Criando plano...' : 'Publicar plano para tutores'}
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   );
