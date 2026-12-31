@@ -16,6 +16,7 @@ import {
   Store,
 } from 'lucide-react';
 import { FacialBiometricsCapture } from '@/components/facial-biometrics-capture';
+import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
 import { sanitizeNextPath } from '@/lib/auth/guards';
 import {
   formatCnpj,
@@ -608,7 +609,11 @@ export function LoginForm({
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#f6faff] px-4 py-10">
-      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
+      <section
+        className={`w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8 ${
+          mode === 'signup' ? 'max-w-2xl' : 'max-w-lg'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
           <Link className="text-sm font-bold text-[#087a68] hover:underline" href="/">
             ← Voltar ao DrVet
@@ -1084,37 +1089,52 @@ export function LoginForm({
               )}
 
               {mode !== 'reset' && (
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Senha
-                  <div className="relative">
-                    <input
-                      autoComplete={
-                        mode === 'signup' ? 'new-password' : 'current-password'
-                      }
-                      className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-11 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
-                      disabled={!isConfigured || isSubmitting}
-                      minLength={8}
-                      name="password"
-                      onChange={(event) => setPassword(event.target.value)}
-                      placeholder="Mínimo de 8 caracteres"
-                      required
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                    />
-                    <button
-                      aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                      className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#153b50]"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      type="button"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </label>
+                <div
+                  className={
+                    mode === 'signup'
+                      ? 'grid gap-4 sm:grid-cols-2 sm:items-start'
+                      : 'grid gap-2'
+                  }
+                >
+                  <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                    {mode === 'signup' ? 'Criar senha' : 'Senha'}
+                    <div className="relative">
+                      <input
+                        autoComplete={
+                          mode === 'signup' ? 'new-password' : 'current-password'
+                        }
+                        className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-11 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                        disabled={!isConfigured || isSubmitting}
+                        minLength={8}
+                        name="password"
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder={
+                          mode === 'signup'
+                            ? 'Ex.: DrVet@2026'
+                            : 'Mínimo de 8 caracteres'
+                        }
+                        required
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                      />
+                      <button
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#153b50]"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        type="button"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </label>
+                  {mode === 'signup' && (
+                    <PasswordRequirementsHint password={password} />
+                  )}
+                </div>
               )}
 
               {errorMessage && (

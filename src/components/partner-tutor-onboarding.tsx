@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
 import { Badge, Button, Card, DemoNotice, Input, PageHeader, Select, Toast } from '@/components/ui';
 import {
   formatCpf,
@@ -437,15 +438,31 @@ export function PartnerTutorOnboarding() {
               type={authMode === 'signup' ? 'email' : 'text'}
               value={email}
             />
-            <Input
-              label="Senha (mínimo 8 caracteres)"
-              minLength={8}
-              name="password"
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              type="password"
-              value={password}
-            />
+            <div
+              className={
+                authMode === 'signup'
+                  ? 'grid gap-4 sm:grid-cols-2 sm:items-start'
+                  : 'grid gap-2'
+              }
+            >
+              <Input
+                label={authMode === 'signup' ? 'Criar senha' : 'Senha'}
+                minLength={8}
+                name="password"
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  authMode === 'signup'
+                    ? 'Ex.: DrVet@2026'
+                    : 'Digite sua senha'
+                }
+                required
+                type="password"
+                value={password}
+              />
+              {authMode === 'signup' && (
+                <PasswordRequirementsHint password={password} />
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button disabled={!configured || submitting} type="submit" variant="secondary">
                 {submitting

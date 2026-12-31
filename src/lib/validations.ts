@@ -2,12 +2,34 @@ import { z } from 'zod';
 import { isValidCnpj, isValidCpf, isValidUf, onlyDigits } from './documents';
 import { normalizeWhatsappPhoneToE164 } from './notifications/vet-reminders';
 
+export const strongPasswordSchema = z
+  .string()
+  .min(8, 'A senha precisa ter pelo menos 8 caracteres.')
+  .refine(
+    (value) => /[A-Z]/.test(value),
+    'A senha precisa conter pelo menos 1 letra maiúscula (A-Z).',
+  )
+  .refine(
+    (value) => /[a-z]/.test(value),
+    'A senha precisa conter pelo menos 1 letra minúscula (a-z).',
+  )
+  .refine(
+    (value) => /\d/.test(value),
+    'A senha precisa conter pelo menos 1 número (0-9).',
+  )
+  .refine(
+    (value) => /[^A-Za-z0-9\s]/.test(value),
+    'A senha precisa conter pelo menos 1 sinal especial (ex.: ! @ # $ % & *).',
+  );
+
 export const loginSchema = z.object({
   email: z.string().trim().email('Informe um e-mail válido.'),
   password: z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.'),
 });
 
-export const signUpSchema = loginSchema.extend({
+export const signUpSchema = z.object({
+  email: z.string().trim().email('Informe um e-mail válido.'),
+  password: strongPasswordSchema,
   displayName: z
     .string()
     .trim()
@@ -21,7 +43,7 @@ export const resetRequestSchema = z.object({
 
 export const newPasswordSchema = z
   .object({
-    password: z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.'),
+    password: strongPasswordSchema,
     confirmation: z.string().min(8, 'Confirme a nova senha.'),
   })
   .refine((data) => data.password === data.confirmation, {

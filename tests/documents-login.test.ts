@@ -8,6 +8,7 @@ import {
   parseCrmvIdentifier,
   parseLoginIdentifier,
 } from '../src/lib/documents';
+import { strongPasswordSchema } from '../src/lib/validations';
 
 const VALID_TEST_CPF = '52998224725';
 const VALID_TEST_CNPJ = '11222333000181';
@@ -83,4 +84,13 @@ test('parseLoginIdentifier enforces role-specific document rules', () => {
   assert.equal(parseLoginIdentifier(VALID_TEST_CNPJ, 'admin').ok, false);
   assert.equal(parseLoginIdentifier('42189-SP', 'admin').ok, false);
   assert.equal(parseLoginIdentifier('admin@drvet.com', 'admin').ok, true);
+});
+
+test('strongPasswordSchema requires length, uppercase, lowercase, number, and symbol', () => {
+  assert.equal(strongPasswordSchema.safeParse('DrVet@2026').success, true);
+  assert.equal(strongPasswordSchema.safeParse('drvet@2026').success, false);
+  assert.equal(strongPasswordSchema.safeParse('DRVET@2026').success, false);
+  assert.equal(strongPasswordSchema.safeParse('DrVet@xxxx').success, false);
+  assert.equal(strongPasswordSchema.safeParse('DrVet2026').success, false);
+  assert.equal(strongPasswordSchema.safeParse('Dr@1').success, false);
 });

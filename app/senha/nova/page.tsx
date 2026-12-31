@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
+import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { newPasswordSchema } from '@/lib/validations';
 import { atualizarSenha, buscarContextoAcessoAtual } from '@/services/auth.service';
@@ -12,6 +14,9 @@ export default function NewPasswordPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
   const [hasValidSession, setHasValidSession] = useState(true);
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [message, setMessage] = useState('');
@@ -43,10 +48,6 @@ export default function NewPasswordPage() {
     setErrorMessage('');
     setMessage('');
 
-    const formData = new FormData(event.currentTarget);
-    const password = String(formData.get('password') ?? '');
-    const confirmation = String(formData.get('confirmation') ?? '');
-
     const parsed = newPasswordSchema.safeParse({ password, confirmation });
     if (!parsed.success) {
       setErrorMessage(
@@ -77,7 +78,7 @@ export default function NewPasswordPage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#f6faff] px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
+      <section className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
         <Link className="text-sm font-bold text-[#087a68]" href="/login">
           ← Voltar para entrar
         </Link>
@@ -88,7 +89,7 @@ export default function NewPasswordPage() {
           Criar nova senha
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Escolha uma senha com pelo menos 8 caracteres.
+          Monte uma senha forte seguindo os requisitos ao lado.
         </p>
 
         {!checkingSession && !hasValidSession ? (
@@ -108,31 +109,56 @@ export default function NewPasswordPage() {
             </Link>
           </div>
         ) : (
-          <form className="mt-6 grid gap-4" noValidate onSubmit={handleSubmit}>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-              Nova senha
-              <input
-                autoComplete="new-password"
-                className="min-h-11 rounded-xl border border-slate-300 px-3"
-                disabled={checkingSession || isSubmitting}
-                minLength={8}
-                name="password"
-                required
-                type="password"
-              />
-            </label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-              Confirmar nova senha
-              <input
-                autoComplete="new-password"
-                className="min-h-11 rounded-xl border border-slate-300 px-3"
-                disabled={checkingSession || isSubmitting}
-                minLength={8}
-                name="confirmation"
-                required
-                type="password"
-              />
-            </label>
+          <form className="mt-6 grid gap-5" noValidate onSubmit={handleSubmit}>
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+              <div className="grid gap-4">
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Nova senha
+                  <div className="relative">
+                    <input
+                      autoComplete="new-password"
+                      className="min-h-11 w-full rounded-xl border border-slate-300 px-3 pr-11 text-sm text-[#153b50]"
+                      disabled={checkingSession || isSubmitting}
+                      minLength={8}
+                      name="password"
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Ex.: DrVet@2026"
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                    />
+                    <button
+                      aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                      className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#153b50]"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      type="button"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Confirmar nova senha
+                  <input
+                    autoComplete="new-password"
+                    className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50]"
+                    disabled={checkingSession || isSubmitting}
+                    minLength={8}
+                    name="confirmation"
+                    onChange={(e) => setConfirmation(e.target.value)}
+                    placeholder="Repita a nova senha"
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    value={confirmation}
+                  />
+                </label>
+              </div>
+              <PasswordRequirementsHint password={password} />
+            </div>
             {errorMessage && (
               <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">
                 {errorMessage}
