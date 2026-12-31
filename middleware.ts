@@ -118,25 +118,34 @@ export async function middleware(request: NextRequest) {
     return copyCookies(response, NextResponse.redirect(loginUrl));
   }
 
+  const { data: profileRow, error: profileError } = await supabase
+    .from('profiles')
+    .select('role, account_status')
+    .eq('id', data.user.id)
+    .maybeSingle();
+
+  if (
+    !profileError &&
+    (profileRow?.account_status === 'blocked' ||
+      profileRow?.account_status === 'suspended')
+  ) {
+    await supabase.auth.signOut().catch(() => null);
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = '/login';
+    loginUrl.search = '';
+    loginUrl.searchParams.set('error', profileRow.account_status);
+    return copyCookies(response, NextResponse.redirect(loginUrl));
+  }
+
   const requiresRoleCheck = roleCheckedPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
 
   if (requiresRoleCheck) {
-    const [
-      { data: profile, error: profileError },
-      { data: memberships, error: membershipError },
-    ] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', data.user.id)
-        .maybeSingle(),
-      supabase
-        .from('organization_memberships')
-        .select('role')
-        .eq('user_id', data.user.id),
-    ]);
+    const { data: memberships, error: membershipError } = await supabase
+      .from('organization_memberships')
+      .select('role')
+      .eq('user_id', data.user.id);
 
     if (isSchemaMissingError(profileError) || isSchemaMissingError(membershipError)) {
       const restrictedUrl = request.nextUrl.clone();
@@ -145,7 +154,7 @@ export async function middleware(request: NextRequest) {
       return copyCookies(response, NextResponse.redirect(restrictedUrl));
     }
 
-    const role = normalizeUserRole(profile?.role);
+    const role = normalizeUserRole(profileRow?.role);
     const organizationRoles = (memberships ?? []).map(
       (item) => item.role,
     ) as OrganizationRole[];

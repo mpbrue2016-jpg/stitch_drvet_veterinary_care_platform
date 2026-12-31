@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { isValidCnpj, isValidCpf, isValidUf, onlyDigits } from '@/lib/documents';
 import { logAuditEvent } from '@/lib/logging/audit';
 import type { Database } from '@/types/database';
 import {
@@ -124,6 +125,47 @@ const adminActionBodySchema = z.discriminatedUnion('action', [
           benefits: z.array(z.string().trim().min(1).max(160)).max(12).optional(),
           partnerListingId: z.string().uuid().nullable().optional(),
           active: z.boolean().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('set_user_status'),
+      payload: z
+        .object({
+          userId: z.string().uuid(),
+          accountStatus: z.enum(['active', 'suspended', 'blocked']),
+          reason: z.string().trim().max(300).nullable().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('update_user_profile'),
+      payload: z
+        .object({
+          userId: z.string().uuid(),
+          displayName: z.string().trim().min(2, 'Nome deve ter pelo menos 2 caracteres.').max(120),
+          email: z.string().trim().email('E-mail inválido.').max(320).nullable().optional(),
+          phone: z.string().trim().max(32).nullable().optional(),
+          role: z.enum(['tutor', 'veterinarian', 'partner', 'admin']).optional(),
+          documentType: z.enum(['cpf', 'cnpj']).nullable().optional(),
+          documentNumber: z.string().trim().max(24).nullable().optional(),
+          crmvNumber: z.string().trim().max(32).nullable().optional(),
+          crmvRegion: z.string().trim().max(2).nullable().optional(),
+          specialty: z.string().trim().max(120).nullable().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('delete_user'),
+      payload: z
+        .object({
+          userId: z.string().uuid(),
         })
         .strict(),
     })
@@ -609,6 +651,227 @@ export async function POST(request: NextRequest) {
 
     return applyRateLimitHeadersToResponse(
       NextResponse.json({ plan: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'set_user_status') {
+    const { userId, accountStatus, reason } = parsed.data.payload;
+    if (userId === authUser.id && accountStatus !== 'active') {
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          {
+            error:
+              'Não é possível suspender ou bloquear sua própria conta administrativa.',
+          },
+          { status: 400 },
+        ),
+        rateLimit,
+      );
+    }
+
+    const { data, error } = await supabase.rpc('admin_set_user_account_status', {
+      target_user: userId,
+      next_status: accountStatus,
+      target_reason: reason || null,
+    });
+
+    if (error || !data) {
+      const status =
+        error?.code === 'P0002' ? 404 : error?.code === '42501' ? 403 : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Usuário não encontrado.'),
+          'Não foi possível atualizar o status da conta.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: `admin.user_${accountStatus}`,
+      resource: 'profiles',
+      action: 'set_user_status',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { targetUserId: userId, accountStatus, hasReason: Boolean(reason) },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ user: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'update_user_profile') {
+    const input = parsed.data.payload;
+    const rawDoc = input.documentNumber?.trim() ?? '';
+    const cleanDigits = rawDoc ? onlyDigits(rawDoc) : '';
+    let normalizedDocType: 'cpf' | 'cnpj' | null = input.documentType ?? null;
+
+    if (cleanDigits) {
+      if (normalizedDocType === 'cpf' || (!normalizedDocType && cleanDigits.length === 11)) {
+        if (!isValidCpf(cleanDigits)) {
+          return applyRateLimitHeadersToResponse(
+            NextResponse.json(
+              { error: 'CPF inválido. Verifique os 11 dígitos informados.' },
+              { status: 400 },
+            ),
+            rateLimit,
+          );
+        }
+        normalizedDocType = 'cpf';
+      } else if (
+        normalizedDocType === 'cnpj' ||
+        (!normalizedDocType && cleanDigits.length === 14)
+      ) {
+        if (!isValidCnpj(cleanDigits)) {
+          return applyRateLimitHeadersToResponse(
+            NextResponse.json(
+              { error: 'CNPJ inválido. Verifique os 14 dígitos informados.' },
+              { status: 400 },
+            ),
+            rateLimit,
+          );
+        }
+        normalizedDocType = 'cnpj';
+      } else {
+        return applyRateLimitHeadersToResponse(
+          NextResponse.json(
+            { error: 'Documento inválido. Informe CPF (11 dígitos) ou CNPJ (14 dígitos).' },
+            { status: 400 },
+          ),
+          rateLimit,
+        );
+      }
+    }
+
+    const cleanRegion = input.crmvRegion?.trim().toUpperCase() || null;
+    if (cleanRegion && !isValidUf(cleanRegion)) {
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          { error: 'UF do CRMV inválida.' },
+          { status: 400 },
+        ),
+        rateLimit,
+      );
+    }
+
+    const { data, error } = await supabase.rpc('admin_update_user_profile', {
+      target_user: input.userId,
+      target_display_name: input.displayName,
+      target_email: input.email ?? null,
+      target_phone: input.phone ?? null,
+      target_role: input.role ?? null,
+      target_document_type:
+        input.documentNumber === undefined ? null : normalizedDocType,
+      target_document_number:
+        input.documentNumber === undefined ? null : cleanDigits,
+      target_crmv_number: input.crmvNumber?.trim() || null,
+      target_crmv_region: cleanRegion,
+      target_specialty:
+        input.specialty === undefined ? null : input.specialty?.trim() ?? '',
+    });
+
+    if (error || !data) {
+      const status =
+        error?.code === '23505'
+          ? 409
+          : error?.code === 'P0002'
+            ? 404
+            : error?.code === '42501'
+              ? 403
+              : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Não foi possível editar o cadastro.'),
+          status === 409
+            ? 'Este CPF/CNPJ, CRMV ou e-mail já está em uso por outro usuário.'
+            : 'Não foi possível atualizar o cadastro do usuário.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+
+    const audit = {
+      event: 'admin.user_profile_updated',
+      resource: 'profiles',
+      action: 'update_user_profile',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { targetUserId: input.userId, role: data.role },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({ user: data }),
+      rateLimit,
+    );
+  }
+
+  if (parsed.data.action === 'delete_user') {
+    const { userId } = parsed.data.payload;
+    if (userId === authUser.id) {
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          { error: 'Não é possível excluir sua própria conta de Administrador Master.' },
+          { status: 400 },
+        ),
+        rateLimit,
+      );
+    }
+
+    const { data, error } = await supabase.rpc('admin_delete_user', {
+      target_user: userId,
+    });
+
+    if (error || !data) {
+      const status =
+        error?.code === 'P0002' ? 404 : error?.code === '42501' ? 403 : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          error ?? new Error('Usuário não encontrado.'),
+          'Não foi possível excluir esta conta.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+
+    const resultObj =
+      data && typeof data === 'object' && !Array.isArray(data)
+        ? (data as { mode?: string; user_id?: string })
+        : {};
+
+    const audit = {
+      event: 'admin.user_deleted',
+      resource: 'profiles',
+      action: 'delete_user',
+      outcome: 'allowed' as const,
+      actorId: authUser.id,
+      statusCode: 200,
+      requestId,
+      metadata: { targetUserId: userId, mode: resultObj.mode ?? 'unknown' },
+    };
+    logAuditEvent(audit);
+    await persistServerAuditLog(audit);
+
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json({
+        deleted: {
+          userId,
+          mode: resultObj.mode === 'anonymized' ? 'anonymized' : 'hard_deleted',
+        },
+      }),
       rateLimit,
     );
   }

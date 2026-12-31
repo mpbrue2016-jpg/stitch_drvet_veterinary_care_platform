@@ -159,6 +159,47 @@ export async function requireProtectedApiContext(
     };
   }
 
+  const { data: accountProfile } = await supabase
+    .from('profiles')
+    .select('account_status, status_reason')
+    .eq('id', authData.user.id)
+    .maybeSingle();
+
+  if (
+    accountProfile?.account_status === 'blocked' ||
+    accountProfile?.account_status === 'suspended'
+  ) {
+    logAuditEvent({
+      event: 'auth.inactive_account_blocked',
+      resource: options.routeKey,
+      action: request.method,
+      outcome: 'denied',
+      actorId: authData.user.id,
+      statusCode: 403,
+      requestId,
+      metadata: { accountStatus: accountProfile.account_status },
+    });
+    return {
+      ok: false,
+      response: applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          {
+            error:
+              accountProfile.account_status === 'blocked'
+                ? 'Sua conta está bloqueada pela administração.'
+                : 'Sua conta está suspensa temporariamente pela administração.',
+            code:
+              accountProfile.account_status === 'blocked'
+                ? 'ACCOUNT_BLOCKED'
+                : 'ACCOUNT_SUSPENDED',
+          },
+          { status: 403 },
+        ),
+        preAuthLimit.rateLimit,
+      ),
+    };
+  }
+
   const userLimit = checkRequestRateLimit(request, {
     ...options,
     userId: authData.user.id,

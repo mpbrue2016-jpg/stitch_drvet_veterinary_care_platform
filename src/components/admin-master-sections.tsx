@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { QrCodeBox } from '@/components/qr-code-box';
 import {
+  AdminQuickAccountActions,
+  type AdminUserLifecycleHandlers,
+} from '@/components/admin-user-management';
+import {
   Badge,
   Button,
   Card,
@@ -196,9 +200,14 @@ export function AdminOverviewTab({
 
 export function AdminPetsTutorsTab({
   overview,
+  currentAdminId,
+  busy,
+  onSetAccountStatus,
+  onUpdateProfile,
+  onDeleteUser,
 }: {
   overview: AdminOverviewPayload;
-}) {
+} & AdminUserLifecycleHandlers) {
   const [search, setSearch] = useState('');
   const [expandedPetId, setExpandedPetId] = useState<string>(
     overview.pets[0]?.id ?? '',
@@ -633,37 +642,71 @@ export function AdminPetsTutorsTab({
             description="Tutores cadastrados aparecerão aqui."
           />
         ) : (
-          <ul className="grid gap-2.5 sm:grid-cols-2">
+          <ul className="grid gap-3">
             {filteredTutors.map((tutor) => (
               <li
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6faff] p-3.5 text-xs"
+                className="grid gap-3 rounded-xl border border-slate-200 bg-[#f6faff] p-3.5 text-xs"
                 key={tutor.id}
               >
-                <div className="min-w-0">
-                  <p className="truncate font-bold text-[#153b50]">
-                    {tutor.display_name}
-                  </p>
-                  <p className="truncate text-slate-600">
-                    {tutor.email ?? tutor.id}
-                    {tutor.phone ? ` · ${tutor.phone}` : ''}
-                    {tutor.document_number
-                      ? ` · ${(tutor.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(tutor.document_type, tutor.document_number)}`
-                      : ''}
-                  </p>
-                  <div className="mt-1.5">
-                    {tutor.referral_partner_name ? (
-                      <Badge variant="success">
-                        Veio de: {tutor.referral_partner_name}
-                        {tutor.referral_coupon_code
-                          ? ` · QR ${tutor.referral_coupon_code}`
-                          : ''}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-bold text-[#153b50]">
+                        {tutor.display_name}
+                      </p>
+                      <Badge
+                        variant={
+                          tutor.account_status === 'blocked'
+                            ? 'danger'
+                            : tutor.account_status === 'suspended'
+                              ? 'warning'
+                              : 'success'
+                        }
+                      >
+                        {tutor.account_status === 'blocked'
+                          ? 'Bloqueado'
+                          : tutor.account_status === 'suspended'
+                            ? 'Suspenso'
+                            : 'Ativo'}
                       </Badge>
-                    ) : (
-                      <Badge variant="neutral">Cadastro direto</Badge>
-                    )}
+                    </div>
+                    <p className="mt-0.5 truncate text-slate-600">
+                      {tutor.email ?? tutor.id}
+                      {tutor.phone ? ` · ${tutor.phone}` : ''}
+                      {tutor.document_number
+                        ? ` · ${(tutor.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(tutor.document_type, tutor.document_number)}`
+                        : ''}
+                    </p>
+                    <div className="mt-1.5">
+                      {tutor.referral_partner_name ? (
+                        <Badge variant="success">
+                          Veio de: {tutor.referral_partner_name}
+                          {tutor.referral_coupon_code
+                            ? ` · QR ${tutor.referral_coupon_code}`
+                            : ''}
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral">Cadastro direto</Badge>
+                      )}
+                    </div>
                   </div>
+                  <Badge variant="info">{tutor.pets_count} pet(s)</Badge>
                 </div>
-                <Badge variant="info">{tutor.pets_count} pet(s)</Badge>
+                <AdminQuickAccountActions
+                  accountStatus={tutor.account_status ?? 'active'}
+                  busy={busy}
+                  currentAdminId={currentAdminId}
+                  displayName={tutor.display_name}
+                  documentNumber={tutor.document_number}
+                  documentType={tutor.document_type}
+                  email={tutor.email}
+                  onDeleteUser={onDeleteUser}
+                  onSetAccountStatus={onSetAccountStatus}
+                  onUpdateProfile={onUpdateProfile}
+                  phone={tutor.phone}
+                  role={tutor.role}
+                  userId={tutor.id}
+                />
               </li>
             ))}
           </ul>
@@ -675,12 +718,15 @@ export function AdminPetsTutorsTab({
 
 export function AdminVetsTab({
   overview,
+  currentAdminId,
   busy,
   onChangeVetStatus,
   onChangeVetPricingTier,
+  onSetAccountStatus,
+  onUpdateProfile,
+  onDeleteUser,
 }: {
   overview: AdminOverviewPayload;
-  busy: boolean;
   onChangeVetStatus: (
     organizationId: string,
     userId: string,
@@ -691,7 +737,7 @@ export function AdminVetsTab({
     userId: string,
     isGeneralPractitioner: boolean,
   ) => Promise<void>;
-}) {
+} & AdminUserLifecycleHandlers) {
   const [search, setSearch] = useState('');
   const normalized = search.trim().toLowerCase();
 
@@ -738,113 +784,124 @@ export function AdminVetsTab({
           <ul className="grid gap-3">
             {filtered.map((vet) => (
               <li
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-[#f6faff] p-4"
+                className="grid gap-3 rounded-2xl border border-slate-200 bg-[#f6faff] p-4"
                 key={`${vet.organization_id}-${vet.user_id}`}
               >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-[#153b50]">
-                      {vet.display_name}
-                    </p>
-                    <Badge variant="info">
-                      CRMV-{vet.registration_region} {vet.registration_number}
-                    </Badge>
-                    <Badge
-                      variant={
-                        vet.status === 'approved'
-                          ? 'success'
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-[#153b50]">
+                        {vet.display_name}
+                      </p>
+                      <Badge variant="info">
+                        CRMV-{vet.registration_region} {vet.registration_number}
+                      </Badge>
+                      <Badge
+                        variant={
+                          vet.status === 'approved'
+                            ? 'success'
+                            : vet.status === 'pending'
+                              ? 'warning'
+                              : 'danger'
+                        }
+                      >
+                        {vet.status === 'approved'
+                          ? 'Aprovado'
                           : vet.status === 'pending'
-                            ? 'warning'
-                            : 'danger'
-                      }
-                    >
-                      {vet.status === 'approved'
-                        ? 'Aprovado'
-                        : vet.status === 'pending'
-                          ? 'Pendente'
-                          : 'Suspenso'}
-                    </Badge>
-                    {vet.is_online_now && (
-                      <Badge variant="success">Online agora</Badge>
+                            ? 'Pendente'
+                            : 'Suspenso'}
+                      </Badge>
+                      {vet.account_status && vet.account_status !== 'active' && (
+                        <Badge variant="danger">
+                          Conta {vet.account_status === 'blocked' ? 'Bloqueada' : 'Suspensa'}
+                        </Badge>
+                      )}
+                      {vet.is_online_now && (
+                        <Badge variant="success">Online agora</Badge>
+                      )}
+                      <Badge
+                        variant={
+                          vet.is_general_practitioner === false ? 'success' : 'info'
+                        }
+                      >
+                        {vet.is_general_practitioner === false
+                          ? 'Especialista (Preço próprio)'
+                          : 'Clínico Geral (Preço Admin)'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {vet.specialty ?? 'Clínica Geral'} · Clínica:{' '}
+                      <strong>{vet.organization_name}</strong> · Consulta:{' '}
+                      <strong>{brl.format(vet.consultation_fee_cents / 100)}</strong> ·{' '}
+                      {vet.appointments_count} atendimento(s)
+                    </p>
+                    {(vet.email || vet.document_number) && (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {vet.email ?? ''}
+                        {vet.document_number
+                          ? `${vet.email ? ' · ' : ''}${(vet.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(vet.document_type, vet.document_number)}`
+                          : ''}
+                      </p>
                     )}
-                    <Badge
-                      variant={
-                        vet.is_general_practitioner === false ? 'success' : 'info'
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      className="min-h-9 px-3 text-xs"
+                      disabled={busy}
+                      onClick={() =>
+                        void onChangeVetPricingTier(
+                          vet.organization_id,
+                          vet.user_id,
+                          vet.is_general_practitioner === false,
+                        )
                       }
+                      type="button"
+                      variant="outline"
                     >
                       {vet.is_general_practitioner === false
-                        ? 'Especialista (Preço próprio)'
-                        : 'Clínico Geral (Preço Admin)'}
-                    </Badge>
+                        ? 'Passar p/ Clínico Geral'
+                        : 'Liberar preço Especialista'}
+                    </Button>
+                    {vet.status !== 'approved' && (
+                      <Button
+                        className="min-h-9 px-3 text-xs"
+                        disabled={busy}
+                        onClick={() =>
+                          void onChangeVetStatus(
+                            vet.organization_id,
+                            vet.user_id,
+                            'approved',
+                          )
+                        }
+                        type="button"
+                        variant="secondary"
+                      >
+                        Aprovar CRMV
+                      </Button>
+                    )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {vet.specialty ?? 'Clínica Geral'} · Clínica:{' '}
-                    <strong>{vet.organization_name}</strong> · Consulta:{' '}
-                    <strong>{brl.format(vet.consultation_fee_cents / 100)}</strong> ·{' '}
-                    {vet.appointments_count} atendimento(s)
-                  </p>
-                  {(vet.email || vet.document_number) && (
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {vet.email ?? ''}
-                      {vet.document_number
-                        ? `${vet.email ? ' · ' : ''}${(vet.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(vet.document_type, vet.document_number)}`
-                        : ''}
-                    </p>
-                  )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    className="min-h-9 px-3 text-xs"
-                    disabled={busy}
-                    onClick={() =>
-                      void onChangeVetPricingTier(
-                        vet.organization_id,
-                        vet.user_id,
-                        vet.is_general_practitioner === false,
-                      )
-                    }
-                    type="button"
-                    variant="outline"
-                  >
-                    {vet.is_general_practitioner === false
-                      ? 'Passar p/ Clínico Geral'
-                      : 'Liberar preço Especialista'}
-                  </Button>
-                  {vet.status !== 'approved' && (
-                    <Button
-                      className="min-h-9 px-3 text-xs"
-                      disabled={busy}
-                      onClick={() =>
-                        void onChangeVetStatus(
-                          vet.organization_id,
-                          vet.user_id,
-                          'approved',
-                        )
-                      }
-                      type="button"
-                      variant="secondary"
-                    >
-                      Aprovar CRMV
-                    </Button>
-                  )}
-                  {vet.status !== 'suspended' && (
-                    <Button
-                      className="min-h-9 px-3 text-xs"
-                      disabled={busy}
-                      onClick={() =>
-                        void onChangeVetStatus(
-                          vet.organization_id,
-                          vet.user_id,
-                          'suspended',
-                        )
-                      }
-                      type="button"
-                      variant="danger"
-                    >
-                      Suspender
-                    </Button>
-                  )}
+                <div className="border-t border-slate-200/80 pt-2.5">
+                  <AdminQuickAccountActions
+                    accountStatus={vet.account_status ?? 'active'}
+                    busy={busy}
+                    crmvNumber={vet.registration_number}
+                    crmvRegion={vet.registration_region}
+                    currentAdminId={currentAdminId}
+                    displayName={vet.display_name}
+                    documentNumber={vet.document_number}
+                    documentType={vet.document_type}
+                    email={vet.email}
+                    onDeleteUser={onDeleteUser}
+                    onSetAccountStatus={onSetAccountStatus}
+                    onUpdateProfile={onUpdateProfile}
+                    phone={vet.phone}
+                    role="veterinarian"
+                    specialty={vet.specialty}
+                    userId={vet.user_id}
+                  />
                 </div>
               </li>
             ))}
@@ -857,18 +914,21 @@ export function AdminVetsTab({
 
 export function AdminPartnersAdsTab({
   overview,
+  currentAdminId,
   busy,
   onTogglePartner,
   onToggleCampaign,
+  onSetAccountStatus,
+  onUpdateProfile,
+  onDeleteUser,
 }: {
   overview: AdminOverviewPayload;
-  busy: boolean;
   onTogglePartner: (partnerId: string, active: boolean) => Promise<void>;
   onToggleCampaign: (
     campaignId: string,
     status: 'active' | 'paused',
   ) => Promise<void>;
-}) {
+} & AdminUserLifecycleHandlers) {
   const [expandedQrPartnerId, setExpandedQrPartnerId] = useState<string>('');
   const [copiedPartnerId, setCopiedPartnerId] = useState<string>('');
 
@@ -961,6 +1021,35 @@ export function AdminPartnersAdsTab({
                       </Button>
                     </div>
                   </div>
+
+                  {partner.owner_user_id && (
+                    <div className="border-t border-slate-200/80 pt-2.5">
+                      <p className="mb-1.5 text-[11px] font-semibold text-slate-600">
+                        Conta do responsável:{' '}
+                        <strong className="text-[#153b50]">
+                          {partner.owner_display_name || partner.owner_email || 'Parceiro'}
+                        </strong>
+                        {partner.owner_account_status &&
+                        partner.owner_account_status !== 'active'
+                          ? ` (${partner.owner_account_status === 'blocked' ? 'Bloqueado' : 'Suspenso'})`
+                          : ''}
+                      </p>
+                      <AdminQuickAccountActions
+                        accountStatus={partner.owner_account_status ?? 'active'}
+                        busy={busy}
+                        currentAdminId={currentAdminId}
+                        displayName={
+                          partner.owner_display_name || partner.trade_name
+                        }
+                        email={partner.owner_email}
+                        onDeleteUser={onDeleteUser}
+                        onSetAccountStatus={onSetAccountStatus}
+                        onUpdateProfile={onUpdateProfile}
+                        role="partner"
+                        userId={partner.owner_user_id}
+                      />
+                    </div>
+                  )}
 
                   {isQrOpen && (
                     <div className="grid gap-4 border-t border-slate-200 pt-3 sm:grid-cols-[auto_1fr]">

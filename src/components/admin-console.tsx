@@ -22,10 +22,15 @@ import {
   AdminVetsTab,
 } from '@/components/admin-master-sections';
 import {
+  AdminUsersManagementSection,
+  type AdminUserEditInput,
+} from '@/components/admin-user-management';
+import {
   alternarStatusCampanhaAdmin,
   alternarStatusParceiroAdmin,
   atualizarPlanoAssinaturaAdmin,
   atualizarRoleUsuarioAdmin,
+  atualizarStatusContaUsuarioAdmin,
   atualizarStatusVeterinarioAdmin,
   atualizarValorClinicoGeralAdmin,
   avaliarSolicitacaoPerfil,
@@ -33,6 +38,8 @@ import {
   buscarVisaoGeralAdmin,
   criarPlanoAssinaturaAdmin,
   definirCategoriaPrecoVetAdmin,
+  editarCadastroUsuarioAdmin,
+  excluirUsuarioAdmin,
   listarIntegracoes,
   listarSolicitacoesPerfil,
   listarUsuariosAdmin,
@@ -41,11 +48,12 @@ import {
   type AdminMvpReadinessPayload,
   type AdminOverviewPayload,
 } from '@/services/admin.service';
+import { buscarPerfilAtual } from '@/services/auth.service';
 import {
   aprovarVeterinario,
   listarOrganizacoesEVeterinarios,
 } from '@/services/organizations.service';
-import type { UserRole } from '@/types/database';
+import type { AccountStatus, UserRole } from '@/types/database';
 import type {
   IntegrationConfig,
   IntegrationEnvironment,
@@ -54,13 +62,6 @@ import type {
   UserProfile,
   VeterinarianProfile,
 } from '@/types/entities';
-
-const roleLabels: Record<UserRole, string> = {
-  tutor: 'Tutor',
-  veterinarian: 'Veterinário',
-  partner: 'Parceiro B2B',
-  admin: 'Admin Master',
-};
 
 const providerLabels: Record<IntegrationProvider, string> = {
   asaas: 'Asaas Pagamentos & Split',
@@ -71,6 +72,7 @@ const providerLabels: Record<IntegrationProvider, string> = {
 };
 
 export function AdminConsole() {
+  const [currentAdminId, setCurrentAdminId] = useState('');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [professionals, setProfessionals] = useState<VeterinarianProfile[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationConfig[]>([]);
@@ -95,19 +97,28 @@ export function AdminConsole() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [usersRes, orgsRes, intRes, appsRes, readinessRes, overviewRes] =
-        await Promise.all([
-          listarUsuariosAdmin(),
-          listarOrganizacoesEVeterinarios().catch(() => ({
-            professionals: [] as VeterinarianProfile[],
-          })),
-          listarIntegracoes(),
-          listarSolicitacoesPerfil().catch(() => ({
-            applications: [] as RoleApplication[],
-          })),
-          buscarProntidaoMvpAdmin().catch(() => null),
-          buscarVisaoGeralAdmin().catch(() => null),
-        ]);
+      const [
+        meProfile,
+        usersRes,
+        orgsRes,
+        intRes,
+        appsRes,
+        readinessRes,
+        overviewRes,
+      ] = await Promise.all([
+        buscarPerfilAtual().catch(() => null),
+        listarUsuariosAdmin(),
+        listarOrganizacoesEVeterinarios().catch(() => ({
+          professionals: [] as VeterinarianProfile[],
+        })),
+        listarIntegracoes(),
+        listarSolicitacoesPerfil().catch(() => ({
+          applications: [] as RoleApplication[],
+        })),
+        buscarProntidaoMvpAdmin().catch(() => null),
+        buscarVisaoGeralAdmin().catch(() => null),
+      ]);
+      setCurrentAdminId(meProfile?.id ?? '');
       setUsers(usersRes.users);
       setProfessionals(orgsRes.professionals);
       setIntegrations(intRes.integrations);
@@ -384,6 +395,80 @@ export function AdminConsole() {
     }
   }
 
+  async function handleSetUserAccountStatus(
+    userId: string,
+    accountStatus: AccountStatus,
+    reason?: string,
+  ) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await atualizarStatusContaUsuarioAdmin({
+        userId,
+        accountStatus,
+        reason: reason ?? null,
+      });
+      setNotice(
+        accountStatus === 'active'
+          ? 'Acesso da conta reativado com sucesso.'
+          : accountStatus === 'suspended'
+            ? 'Conta suspensa temporariamente e sessões encerradas.'
+            : 'Conta bloqueada com sucesso e sessões encerradas.',
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Erro ao atualizar o status desta conta.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpdateUserProfile(input: AdminUserEditInput) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      await editarCadastroUsuarioAdmin(input);
+      setNotice('Cadastro do usuário atualizado com sucesso.');
+      await loadData();
+    } catch (error) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Erro ao salvar a edição do cadastro.';
+      setErrorMessage(msg);
+      throw new Error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteUser(userId: string) {
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      const { mode } = await excluirUsuarioAdmin(userId);
+      setNotice(
+        mode === 'hard_deleted'
+          ? 'Conta excluída definitivamente do banco de dados (CPF/CNPJ/e-mail liberados).'
+          : 'Conta excluída com preservação legal dos prontuários: acesso bloqueado permanentemente e dados pessoais anonimizados.',
+      );
+      await loadData();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Erro ao excluir conta.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleProbeIntegration(integrationId: string) {
     setTestingId(integrationId);
     setErrorMessage('');
@@ -512,7 +597,16 @@ export function AdminConsole() {
                   {
                     id: 'animais-tutores',
                     label: `Animais & Tutores (${overview.summary.totalPets})`,
-                    content: <AdminPetsTutorsTab overview={overview} />,
+                    content: (
+                      <AdminPetsTutorsTab
+                        busy={busy}
+                        currentAdminId={currentAdminId}
+                        onDeleteUser={handleDeleteUser}
+                        onSetAccountStatus={handleSetUserAccountStatus}
+                        onUpdateProfile={handleUpdateUserProfile}
+                        overview={overview}
+                      />
+                    ),
                   },
                   {
                     id: 'medicos',
@@ -520,8 +614,12 @@ export function AdminConsole() {
                     content: (
                       <AdminVetsTab
                         busy={busy}
+                        currentAdminId={currentAdminId}
                         onChangeVetPricingTier={handleChangeVetPricingTier}
                         onChangeVetStatus={handleChangeVetStatus}
+                        onDeleteUser={handleDeleteUser}
+                        onSetAccountStatus={handleSetUserAccountStatus}
+                        onUpdateProfile={handleUpdateUserProfile}
                         overview={overview}
                       />
                     ),
@@ -545,8 +643,12 @@ export function AdminConsole() {
                     content: (
                       <AdminPartnersAdsTab
                         busy={busy}
+                        currentAdminId={currentAdminId}
+                        onDeleteUser={handleDeleteUser}
+                        onSetAccountStatus={handleSetUserAccountStatus}
                         onToggleCampaign={handleToggleCampaign}
                         onTogglePartner={handleTogglePartner}
+                        onUpdateProfile={handleUpdateUserProfile}
                         overview={overview}
                       />
                     ),
@@ -558,61 +660,16 @@ export function AdminConsole() {
               label: `Usuários & RBAC (${users.length})`,
               content: (
                 <div className="grid gap-5">
-                  <Card
-                    title="Usuários da plataforma"
-                    description="Defina o perfil global de acesso (Tutor, Veterinário, Parceiro ou Admin)."
-                  >
-                    {users.length === 0 ? (
-                      <EmptyState
-                        title="Nenhum usuário listado"
-                        description="Os perfis registrados no Supabase Auth aparecerão aqui."
-                      />
-                    ) : (
-                      <ul className="grid gap-3">
-                        {users.map((user) => (
-                          <li
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6faff] p-4"
-                            key={user.id}
-                          >
-                            <div>
-                              <p className="font-bold text-[#153b50]">
-                                {user.display_name || user.email || 'Usuário'}
-                              </p>
-                              <p className="mt-1 text-xs text-slate-600">
-                                {user.email ?? user.id}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Badge
-                                variant={
-                                  user.role === 'admin' ? 'success' : 'info'
-                                }
-                              >
-                                {roleLabels[user.role]}
-                              </Badge>
-                              <select
-                                aria-label={`Alterar perfil de ${user.display_name || user.email}`}
-                                className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-[#153b50]"
-                                disabled={busy}
-                                onChange={(event) =>
-                                  void handleRoleChange(
-                                    user.id,
-                                    event.target.value as UserRole,
-                                  )
-                                }
-                                value={user.role}
-                              >
-                                <option value="tutor">Tutor</option>
-                                <option value="veterinarian">Veterinário</option>
-                                <option value="partner">Parceiro B2B</option>
-                                <option value="admin">Admin Master</option>
-                              </select>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Card>
+                  <AdminUsersManagementSection
+                    busy={busy}
+                    currentAdminId={currentAdminId}
+                    onDeleteUser={handleDeleteUser}
+                    onRoleChange={handleRoleChange}
+                    onSetAccountStatus={handleSetUserAccountStatus}
+                    onUpdateProfile={handleUpdateUserProfile}
+                    users={users}
+                    veterinarians={overview?.veterinarians ?? []}
+                  />
 
                   {professionals.length > 0 && (
                     <Card

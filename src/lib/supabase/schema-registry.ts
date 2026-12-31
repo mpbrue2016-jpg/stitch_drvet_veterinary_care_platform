@@ -182,6 +182,13 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     stitchScope: 'Login (/login), Onboarding QR (/cadastro) e Meu Perfil (/perfil)',
     tables: ['profiles', 'veterinarian_profiles'],
   },
+  {
+    order: 22,
+    filename: '20261231000200_admin_user_lifecycle_controls.sql',
+    title: 'Gestão Completa de Usuários (Editar, Suspender, Bloquear e Excluir)',
+    stitchScope: 'Painel Admin Master (/admin), Login e Middleware de Acesso',
+    tables: ['profiles', 'veterinarian_profiles', 'partner_listings'],
+  },
 ];
 
 export const DRVET_ALL_TABLES: string[] = Array.from(

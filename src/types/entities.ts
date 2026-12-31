@@ -57,6 +57,9 @@ export interface UserProfile {
   avatar_path?: string | null;
   document_type?: 'cpf' | 'cnpj' | null;
   document_number?: string | null;
+  account_status?: 'active' | 'suspended' | 'blocked';
+  status_reason?: string | null;
+  status_updated_at?: string | null;
   created_at: string;
   updated_at: string;
 }

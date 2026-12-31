@@ -403,6 +403,8 @@ export interface AdminOverviewPayload {
     phone: string | null;
     document_type?: 'cpf' | 'cnpj' | null;
     document_number?: string | null;
+    account_status?: 'active' | 'suspended' | 'blocked';
+    status_reason?: string | null;
     role: UserRole;
     pets_count: number;
     created_at: string;
@@ -420,6 +422,8 @@ export interface AdminOverviewPayload {
     phone: string | null;
     document_type?: 'cpf' | 'cnpj' | null;
     document_number?: string | null;
+    account_status?: 'active' | 'suspended' | 'blocked';
+    status_reason?: string | null;
     registration_number: string;
     registration_region: string;
     specialty: string | null;
@@ -442,6 +446,10 @@ export interface AdminOverviewPayload {
     discount_percent: number;
     active: boolean;
     created_at: string;
+    owner_user_id?: string | null;
+    owner_display_name?: string | null;
+    owner_email?: string | null;
+    owner_account_status?: 'active' | 'suspended' | 'blocked';
     referred_tutors_count?: number;
     referred_tutors?: Array<{
       tutor_id: string;
@@ -660,6 +668,78 @@ export async function atualizarPlanoAssinaturaAdmin(input: {
       payload.error || 'Não foi possível atualizar o plano de assinatura.',
     );
   }
+}
+
+export async function atualizarStatusContaUsuarioAdmin(input: {
+  userId: string;
+  accountStatus: 'active' | 'suspended' | 'blocked';
+  reason?: string | null;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'set_user_status',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível atualizar o status desta conta.',
+    );
+  }
+}
+
+export async function editarCadastroUsuarioAdmin(input: {
+  userId: string;
+  displayName: string;
+  email?: string | null;
+  phone?: string | null;
+  role?: UserRole;
+  documentType?: 'cpf' | 'cnpj' | null;
+  documentNumber?: string | null;
+  crmvNumber?: string | null;
+  crmvRegion?: string | null;
+  specialty?: string | null;
+}) {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'update_user_profile',
+      payload: input,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    throw new Error(
+      payload.error || 'Não foi possível salvar a edição do cadastro.',
+    );
+  }
+}
+
+export async function excluirUsuarioAdmin(userId: string): Promise<{
+  mode: 'hard_deleted' | 'anonymized';
+}> {
+  const response = await fetch('/api/admin/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'delete_user',
+      payload: { userId },
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    deleted?: { mode: 'hard_deleted' | 'anonymized' };
+  };
+  if (!response.ok || !payload.deleted) {
+    throw new Error(
+      payload.error || 'Não foi possível excluir esta conta.',
+    );
+  }
+  return { mode: payload.deleted.mode };
 }
 
 

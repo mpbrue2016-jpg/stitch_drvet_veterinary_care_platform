@@ -149,9 +149,34 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, display_name, email, role, document_type, document_number')
+    .select(
+      'id, display_name, email, role, document_type, document_number, account_status, status_reason',
+    )
     .eq('id', authData.user.id)
     .maybeSingle();
+
+  if (
+    profile?.account_status === 'blocked' ||
+    profile?.account_status === 'suspended'
+  ) {
+    await supabase.auth.signOut().catch(() => null);
+    const blockedMsg =
+      profile.account_status === 'blocked'
+        ? 'Esta conta foi bloqueada pela administração do DrVet.'
+        : 'Esta conta está temporariamente suspensa pela administração do DrVet.';
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json(
+        {
+          error: profile.status_reason
+            ? `${blockedMsg} Motivo: ${profile.status_reason}`
+            : `${blockedMsg} Entre em contato com o suporte.`,
+          code: profile.account_status,
+        },
+        { status: 403 },
+      ),
+      rateLimit,
+    );
+  }
 
   const effectiveRole = profile?.role ?? 'tutor';
   if (portal === 'admin' && effectiveRole !== 'admin') {

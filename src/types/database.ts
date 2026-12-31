@@ -14,6 +14,7 @@ type Table<Row, Insert, Update = Partial<Insert>> = {
 };
 
 export type UserRole = 'tutor' | 'veterinarian' | 'partner' | 'admin';
+export type AccountStatus = 'active' | 'suspended' | 'blocked';
 export type OrganizationRole =
   | 'owner'
   | 'admin'
@@ -70,6 +71,9 @@ export interface Database {
           avatar_path: string | null;
           document_type: 'cpf' | 'cnpj' | null;
           document_number: string | null;
+          account_status: AccountStatus;
+          status_reason: string | null;
+          status_updated_at: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -82,6 +86,9 @@ export interface Database {
           avatar_path?: string | null;
           document_type?: 'cpf' | 'cnpj' | null;
           document_number?: string | null;
+          account_status?: AccountStatus;
+          status_reason?: string | null;
+          status_updated_at?: string | null;
         }
       >;
       organizations: Table<
@@ -1236,6 +1243,35 @@ export interface Database {
           target_document_number: string;
         };
         Returns: Database['public']['Tables']['profiles']['Row'];
+      };
+      admin_set_user_account_status: {
+        Args: {
+          target_user: string;
+          next_status: AccountStatus;
+          target_reason?: string | null;
+        };
+        Returns: Database['public']['Tables']['profiles']['Row'];
+      };
+      admin_update_user_profile: {
+        Args: {
+          target_user: string;
+          target_display_name: string;
+          target_email?: string | null;
+          target_phone?: string | null;
+          target_role?: UserRole | null;
+          target_document_type?: string | null;
+          target_document_number?: string | null;
+          target_crmv_number?: string | null;
+          target_crmv_region?: string | null;
+          target_specialty?: string | null;
+        };
+        Returns: Database['public']['Tables']['profiles']['Row'];
+      };
+      admin_delete_user: {
+        Args: {
+          target_user: string;
+        };
+        Returns: Json;
       };
       update_my_vet_profile: {
         Args: {

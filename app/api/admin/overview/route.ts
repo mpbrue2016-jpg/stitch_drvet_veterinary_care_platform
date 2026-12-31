@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
     supabase
       .from('profiles')
       .select(
-        'id, display_name, email, phone, role, avatar_path, document_type, document_number, created_at, updated_at',
+        'id, display_name, email, phone, role, avatar_path, document_type, document_number, account_status, status_reason, status_updated_at, created_at, updated_at',
       )
       .order('created_at', { ascending: false })
       .limit(300),
@@ -280,6 +280,8 @@ export async function GET(request: NextRequest) {
       phone: p?.phone ?? null,
       document_type: p?.document_type ?? null,
       document_number: p?.document_number ?? null,
+      account_status: p?.account_status ?? 'active',
+      status_reason: p?.status_reason ?? null,
       organization_name: org?.name ?? 'Clínica',
       appointments_count: appointmentsCountByVet.get(vet.user_id) ?? 0,
     };
@@ -299,6 +301,8 @@ export async function GET(request: NextRequest) {
         phone: tutor.phone ?? null,
         document_type: tutor.document_type ?? null,
         document_number: tutor.document_number ?? null,
+        account_status: tutor.account_status ?? 'active',
+        status_reason: tutor.status_reason ?? null,
         role: tutor.role,
         pets_count: petsCountByOwner.get(tutor.id) ?? 0,
         created_at: tutor.created_at,
@@ -373,9 +377,15 @@ export async function GET(request: NextRequest) {
 
   const partners = partnerRows.map((partner) => {
     const referredTutors = referralsByPartnerId.get(partner.id) ?? [];
+    const org = orgById.get(partner.organization_id);
+    const ownerProfile = org?.created_by ? profileById.get(org.created_by) : null;
     return {
       ...partner,
-      organization_name: orgById.get(partner.organization_id)?.name ?? partner.trade_name,
+      organization_name: org?.name ?? partner.trade_name,
+      owner_user_id: ownerProfile?.id ?? null,
+      owner_display_name: ownerProfile?.display_name ?? null,
+      owner_email: ownerProfile?.email ?? null,
+      owner_account_status: ownerProfile?.account_status ?? 'active',
       referred_tutors_count: referredTutors.length,
       referred_tutors: referredTutors,
     };

@@ -211,6 +211,12 @@ export function LoginForm({
     if (initialErrorCode === 'unconfirmed') {
       return 'Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada ou reenvie o link de confirmação.';
     }
+    if (initialErrorCode === 'blocked') {
+      return 'Sua conta foi bloqueada pela administração do DrVet. Entre em contato com o suporte.';
+    }
+    if (initialErrorCode === 'suspended') {
+      return 'Sua conta está temporariamente suspensa pela administração do DrVet. Entre em contato com o suporte.';
+    }
     if (initialConfirmRequired) {
       return 'Confirme seu e-mail pelo link enviado antes de acessar as áreas protegidas.';
     }
