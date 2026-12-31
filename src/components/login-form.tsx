@@ -18,11 +18,19 @@ import {
 import { FacialBiometricsCapture } from '@/components/facial-biometrics-capture';
 import { sanitizeNextPath } from '@/lib/auth/guards';
 import {
+  formatCnpj,
+  formatCpf,
+  formatCpfOrCnpj,
+  isValidCnpj,
+  isValidCpf,
+  onlyDigits,
+  parseLoginIdentifier,
+} from '@/lib/documents';
+import {
   configureBrowserSupabase,
   hasBrowserSupabaseConfig,
 } from '@/lib/supabase';
 import {
-  loginSchema,
   resetRequestSchema,
   signUpSchema,
   strictRoleApplicationSchema,
@@ -31,10 +39,11 @@ import {
   atualizarPerfilAtual,
   buscarPerfilAtual,
   cadastrarUsuario,
-  entrarComEmailSenha,
-  enviarRecuperacaoSenha,
+  entrarComDocumentoOuEmail,
+  enviarRecuperacaoPorDocumentoOuEmail,
   reenviarConfirmacaoEmail,
   sairDaConta,
+  verificarDisponibilidadeDocumento,
 } from '@/services/auth.service';
 import { consultarBiometriaFacial } from '@/services/biometrics.service';
 import { enviarSolicitacaoPerfil } from '@/services/operations.service';
@@ -169,9 +178,16 @@ export function LoginForm({
   // Campos comuns
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState(initialEmail.trim());
   const [emailInput, setEmailInput] = useState(initialEmail.trim());
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // CPF / CNPJ no cadastro (garante 1 conta por documento)
+  const [signupDocType, setSignupDocType] = useState<'cpf' | 'cnpj'>(
+    startingPortal === 'partner' ? 'cnpj' : 'cpf',
+  );
+  const [signupDocument, setSignupDocument] = useState('');
 
   // Campos adicionais de Veterinário e Parceiro no cadastro
   const [orgName, setOrgName] = useState('');
@@ -249,9 +265,39 @@ export function LoginForm({
     setMessage('');
     setErrorMessage('');
     setShowResendConfirmation(false);
+    if (nextPortal === 'partner') {
+      setSignupDocType('cnpj');
+    } else if (nextPortal === 'tutor') {
+      setSignupDocType('cpf');
+    }
+    setSignupDocument('');
     if (nextPortal === 'admin' && mode === 'signup') {
       setMode('login');
     }
+  }
+
+  function handleLoginIdentifierChange(raw: string) {
+    const trimmed = raw.trimStart();
+    if (
+      portal !== 'admin' &&
+      !trimmed.includes('@') &&
+      !/[a-zA-Z]/.test(trimmed) &&
+      onlyDigits(trimmed).length > 0
+    ) {
+      if (portal === 'tutor') {
+        setLoginIdentifier(formatCpf(trimmed));
+        return;
+      }
+      if (portal === 'partner') {
+        setLoginIdentifier(formatCnpj(trimmed));
+        return;
+      }
+      if (portal === 'veterinarian') {
+        setLoginIdentifier(formatCpfOrCnpj(trimmed));
+        return;
+      }
+    }
+    setLoginIdentifier(raw);
   }
 
   function switchMode(nextMode: AuthMode) {
@@ -268,11 +314,17 @@ export function LoginForm({
     if (emailCooldownSeconds > 0 || isResending) return;
     setMessage('');
     setErrorMessage('');
-    const parsedEmail = resetRequestSchema.safeParse({ email: emailInput.trim() });
+    const candidateEmail =
+      mode === 'signup'
+        ? emailInput.trim()
+        : loginIdentifier.includes('@')
+          ? loginIdentifier.trim()
+          : emailInput.trim();
+    const parsedEmail = resetRequestSchema.safeParse({ email: candidateEmail });
     if (!parsedEmail.success) {
       setErrorMessage(
         parsedEmail.error.issues[0]?.message ??
-          'Informe seu e-mail acima para reenviar o link de confirmação.',
+          'Informe seu e-mail para reenviar o link de confirmação.',
       );
       return;
     }
@@ -319,13 +371,20 @@ export function LoginForm({
 
     const email = emailInput.trim();
     const cleanName = displayName.trim();
+    const activeDocType: 'cpf' | 'cnpj' =
+      portal === 'partner'
+        ? 'cnpj'
+        : portal === 'tutor'
+          ? 'cpf'
+          : signupDocType;
+    const rawDocValue =
+      portal === 'partner' ? documentId : signupDocument;
+    const cleanDocDigits = onlyDigits(rawDocValue);
 
     if (mode === 'reset') {
-      const parsed = resetRequestSchema.safeParse({ email });
-      if (!parsed.success) {
-        setErrorMessage(
-          parsed.error.issues[0]?.message ?? 'Informe um e-mail válido.',
-        );
+      const idCheck = parseLoginIdentifier(loginIdentifier, portal);
+      if (!idCheck.ok) {
+        setErrorMessage(idCheck.error);
         return;
       }
     } else if (mode === 'signup') {
@@ -348,11 +407,23 @@ export function LoginForm({
         return;
       }
 
+      if (activeDocType === 'cpf' && !isValidCpf(cleanDocDigits)) {
+        setErrorMessage('Informe um CPF válido (11 dígitos).');
+        return;
+      }
+      if (activeDocType === 'cnpj' && !isValidCnpj(cleanDocDigits)) {
+        setErrorMessage('Informe um CNPJ válido (14 dígitos).');
+        return;
+      }
+
       if (portal === 'veterinarian' || portal === 'partner') {
         const parsedApp = strictRoleApplicationSchema.safeParse({
           requested_role: portal,
           organization_name: orgName.trim(),
-          document_id: documentId.trim(),
+          document_id:
+            portal === 'partner'
+              ? formatCnpj(cleanDocDigits)
+              : documentId.trim(),
           registration_region:
             portal === 'veterinarian' ? crmvRegion.trim().toUpperCase() : null,
           specialty:
@@ -373,11 +444,13 @@ export function LoginForm({
         }
       }
     } else {
-      const parsed = loginSchema.safeParse({ email, password });
-      if (!parsed.success) {
-        setErrorMessage(
-          parsed.error.issues[0]?.message ?? 'E-mail ou senha inválidos.',
-        );
+      const idCheck = parseLoginIdentifier(loginIdentifier, portal);
+      if (!idCheck.ok) {
+        setErrorMessage(idCheck.error);
+        return;
+      }
+      if (password.length < 8) {
+        setErrorMessage('A senha precisa ter pelo menos 8 caracteres.');
         return;
       }
     }
@@ -387,24 +460,44 @@ export function LoginForm({
     try {
       if (mode === 'reset') {
         if (emailCooldownSeconds > 0) return;
-        await enviarRecuperacaoSenha(
-          email,
-          `${window.location.origin}/auth/callback?next=/senha/nova`,
-        );
+        const { message: resetMsg } =
+          await enviarRecuperacaoPorDocumentoOuEmail({
+            identifier: loginIdentifier.trim(),
+            portal,
+          });
         setEmailCooldownSeconds(60);
-        setMessage(
-          'Se houver uma conta cadastrada com esse e-mail, enviaremos um link para redefinir sua senha. Verifique também a pasta de Spam.',
-        );
+        setMessage(resetMsg);
         return;
       }
 
       if (mode === 'signup') {
+        const availability = await verificarDisponibilidadeDocumento({
+          documentType: activeDocType,
+          documentNumber: cleanDocDigits,
+          crmvNumber:
+            portal === 'veterinarian' ? documentId.trim() : undefined,
+          crmvRegion:
+            portal === 'veterinarian'
+              ? crmvRegion.trim().toUpperCase()
+              : undefined,
+        });
+        if (!availability.available) {
+          setErrorMessage(
+            availability.error ||
+              'Este CPF/CNPJ ou CRMV já está cadastrado. Acesse pela aba Entrar.',
+          );
+          return;
+        }
+
         const pendingApplication =
           portal === 'veterinarian' || portal === 'partner'
             ? {
                 requested_role: portal,
                 organization_name: orgName.trim(),
-                document_id: documentId.trim(),
+                document_id:
+                  portal === 'partner'
+                    ? formatCnpj(cleanDocDigits)
+                    : documentId.trim(),
                 registration_region:
                   portal === 'veterinarian'
                     ? crmvRegion.trim().toUpperCase()
@@ -428,6 +521,8 @@ export function LoginForm({
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackTarget)}`,
           metadata: {
             phone: phone.trim() || null,
+            document_type: activeDocType,
+            document_number: cleanDocDigits,
             pending_role_application: pendingApplication,
           },
         });
@@ -438,12 +533,12 @@ export function LoginForm({
         );
 
         if (hasConfirmedSession) {
-          if (phone.trim()) {
-            await atualizarPerfilAtual({
-              display_name: cleanName,
-              phone: phone.trim(),
-            }).catch(() => null);
-          }
+          await atualizarPerfilAtual({
+            display_name: cleanName,
+            phone: phone.trim() || null,
+            document_type: activeDocType,
+            document_number: cleanDocDigits,
+          }).catch(() => null);
 
           if (pendingApplication) {
             await enviarSolicitacaoPerfil(pendingApplication).catch(() => null);
@@ -467,29 +562,20 @@ export function LoginForm({
         return;
       }
 
-      await entrarComEmailSenha({ email, password });
+      const { user: loggedUser } = await entrarComDocumentoOuEmail({
+        identifier: loginIdentifier.trim(),
+        password,
+        portal,
+      });
 
-      const [bioStatus, currentProfile] = await Promise.all([
-        consultarBiometriaFacial().catch(() => null),
-        buscarPerfilAtual().catch(() => null),
-      ]);
-
-      // Aba Admin é exclusiva do Administrador Master
-      if (portal === 'admin' && currentProfile?.role !== 'admin') {
-        await sairDaConta().catch(() => null);
-        setErrorMessage(
-          'Esta conta não possui permissão de Administrador Master. Selecione a aba do seu perfil (Tutor, Veterinário ou Parceiro) para entrar.',
-        );
-        return;
-      }
-
-      const targetPath = getLandingPathByRole(currentProfile?.role);
+      const bioStatus = await consultarBiometriaFacial().catch(() => null);
+      const targetPath = getLandingPathByRole(loggedUser.role);
 
       if (bioStatus?.schemaReady && bioStatus.enrolled) {
         setActiveSessionUser({
-          name: currentProfile?.display_name || email,
-          email: currentProfile?.email || email,
-          role: currentProfile?.role || 'tutor',
+          name: loggedUser.display_name || loggedUser.email,
+          email: loggedUser.email,
+          role: loggedUser.role,
         });
         setBiometricStep('verify');
         setMessage(
@@ -726,27 +812,102 @@ export function LoginForm({
                   </label>
 
                   {portal === 'tutor' && (
-                    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                      Telefone / WhatsApp (opcional)
-                      <input
-                        autoComplete="tel"
-                        className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
-                        disabled={!isConfigured || isSubmitting}
-                        maxLength={32}
-                        name="phone"
-                        onChange={(event) => setPhone(event.target.value)}
-                        placeholder="(11) 99999-9999"
-                        type="tel"
-                        value={phone}
-                      />
-                    </label>
+                    <>
+                      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                        CPF (único por conta)
+                        <input
+                          autoComplete="off"
+                          className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                          disabled={!isConfigured || isSubmitting}
+                          inputMode="numeric"
+                          maxLength={14}
+                          name="cpf"
+                          onChange={(event) =>
+                            setSignupDocument(formatCpf(event.target.value))
+                          }
+                          placeholder="000.000.000-00"
+                          required
+                          value={signupDocument}
+                        />
+                      </label>
+                      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                        Telefone / WhatsApp (opcional)
+                        <input
+                          autoComplete="tel"
+                          className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                          disabled={!isConfigured || isSubmitting}
+                          maxLength={32}
+                          name="phone"
+                          onChange={(event) => setPhone(event.target.value)}
+                          placeholder="(11) 99999-9999"
+                          type="tel"
+                          value={phone}
+                        />
+                      </label>
+                    </>
                   )}
 
                   {portal === 'veterinarian' && (
                     <div className="grid gap-3 rounded-2xl border border-emerald-200/80 bg-[#f6faff] p-4 sm:grid-cols-2">
                       <p className="text-xs font-bold uppercase tracking-wide text-[#087a68] sm:col-span-2">
-                        Dados profissionais (CRMV)
+                        Identificação profissional (CPF/CNPJ + CRMV único)
                       </p>
+                      <div className="grid grid-cols-2 gap-1.5 sm:col-span-2">
+                        <button
+                          className={`min-h-9 rounded-xl border text-xs font-bold transition ${
+                            signupDocType === 'cpf'
+                              ? 'border-[#087a68] bg-[#087a68] text-white'
+                              : 'border-slate-300 bg-white text-slate-700'
+                          }`}
+                          onClick={() => {
+                            setSignupDocType('cpf');
+                            setSignupDocument('');
+                          }}
+                          type="button"
+                        >
+                          CPF (Autônomo)
+                        </button>
+                        <button
+                          className={`min-h-9 rounded-xl border text-xs font-bold transition ${
+                            signupDocType === 'cnpj'
+                              ? 'border-[#087a68] bg-[#087a68] text-white'
+                              : 'border-slate-300 bg-white text-slate-700'
+                          }`}
+                          onClick={() => {
+                            setSignupDocType('cnpj');
+                            setSignupDocument('');
+                          }}
+                          type="button"
+                        >
+                          CNPJ (Clínica / PJ)
+                        </button>
+                      </div>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
+                        {signupDocType === 'cnpj'
+                          ? 'CNPJ da clínica / PJ (único por conta)'
+                          : 'CPF do médico-veterinário (único por conta)'}
+                        <input
+                          className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
+                          disabled={!isConfigured || isSubmitting}
+                          inputMode="numeric"
+                          maxLength={signupDocType === 'cnpj' ? 18 : 14}
+                          name="vetDocument"
+                          onChange={(e) =>
+                            setSignupDocument(
+                              signupDocType === 'cnpj'
+                                ? formatCnpj(e.target.value)
+                                : formatCpf(e.target.value),
+                            )
+                          }
+                          placeholder={
+                            signupDocType === 'cnpj'
+                              ? '00.000.000/0001-00'
+                              : '000.000.000-00'
+                          }
+                          required
+                          value={signupDocument}
+                        />
+                      </label>
                       <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
                         Nome da clínica ou consultório
                         <input
@@ -806,7 +967,7 @@ export function LoginForm({
                   {portal === 'partner' && (
                     <div className="grid gap-3 rounded-2xl border border-sky-200 bg-[#f6faff] p-4 sm:grid-cols-2">
                       <p className="text-xs font-bold uppercase tracking-wide text-[#153b50] sm:col-span-2">
-                        Dados do Pet Shop ou Farmácia
+                        Dados do Pet Shop ou Farmácia (CNPJ único)
                       </p>
                       <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
                         Nome fantasia da loja
@@ -822,13 +983,16 @@ export function LoginForm({
                         />
                       </label>
                       <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">
-                        CNPJ
+                        CNPJ (único por conta)
                         <input
                           className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68]"
                           disabled={!isConfigured || isSubmitting}
-                          maxLength={32}
+                          inputMode="numeric"
+                          maxLength={18}
                           name="documentId"
-                          onChange={(e) => setDocumentId(e.target.value)}
+                          onChange={(e) =>
+                            setDocumentId(formatCnpj(e.target.value))
+                          }
                           placeholder="00.000.000/0001-00"
                           required
                           value={documentId}
@@ -865,22 +1029,53 @@ export function LoginForm({
                 </>
               )}
 
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                E-mail
-                <input
-                  autoComplete="email"
-                  className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
-                  disabled={!isConfigured || isSubmitting}
-                  name="email"
-                  onChange={(event) => setEmailInput(event.target.value)}
-                  placeholder={
-                    portal === 'admin' ? 'admin@seudominio.com' : 'voce@email.com'
-                  }
-                  required
-                  type="email"
-                  value={emailInput}
-                />
-              </label>
+              {mode === 'signup' ? (
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  E-mail
+                  <input
+                    autoComplete="email"
+                    className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                    disabled={!isConfigured || isSubmitting}
+                    name="email"
+                    onChange={(event) => setEmailInput(event.target.value)}
+                    placeholder="voce@email.com"
+                    required
+                    type="email"
+                    value={emailInput}
+                  />
+                </label>
+              ) : (
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  {portal === 'admin'
+                    ? 'E-mail de Administrador Master'
+                    : portal === 'tutor'
+                      ? 'CPF ou E-mail'
+                      : portal === 'partner'
+                        ? 'CNPJ ou E-mail'
+                        : 'CPF, CNPJ, CRMV (ex.: 42189-SP) ou E-mail'}
+                  <input
+                    autoComplete="username"
+                    className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-[#153b50] outline-none focus:border-[#087a68] focus:ring-2 focus:ring-[#087a68]/20 disabled:bg-slate-50"
+                    disabled={!isConfigured || isSubmitting}
+                    name="identifier"
+                    onChange={(event) =>
+                      handleLoginIdentifierChange(event.target.value)
+                    }
+                    placeholder={
+                      portal === 'admin'
+                        ? 'admin@seudominio.com'
+                        : portal === 'tutor'
+                          ? '000.000.000-00 ou voce@email.com'
+                          : portal === 'partner'
+                            ? '00.000.000/0001-00 ou loja@parceiro.com'
+                            : '000.000.000-00, 42189-SP ou vet@clinica.com'
+                    }
+                    required
+                    type={portal === 'admin' ? 'email' : 'text'}
+                    value={loginIdentifier}
+                  />
+                </label>
+              )}
 
               {mode !== 'reset' && (
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">

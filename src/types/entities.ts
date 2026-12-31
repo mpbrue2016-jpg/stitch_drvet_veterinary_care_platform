@@ -55,6 +55,8 @@ export interface UserProfile {
   phone: string | null;
   role: 'tutor' | 'veterinarian' | 'partner' | 'admin';
   avatar_path?: string | null;
+  document_type?: 'cpf' | 'cnpj' | null;
+  document_number?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -401,6 +401,8 @@ export interface AdminOverviewPayload {
     display_name: string;
     email: string | null;
     phone: string | null;
+    document_type?: 'cpf' | 'cnpj' | null;
+    document_number?: string | null;
     role: UserRole;
     pets_count: number;
     created_at: string;
@@ -416,6 +418,8 @@ export interface AdminOverviewPayload {
     display_name: string;
     email: string | null;
     phone: string | null;
+    document_type?: 'cpf' | 'cnpj' | null;
+    document_number?: string | null;
     registration_number: string;
     registration_region: string;
     specialty: string | null;

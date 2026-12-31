@@ -175,6 +175,13 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     stitchScope: 'Painel Admin Master (/admin), Painel Veterinário (/painel/veterinario) e Planos (/assinaturas)',
     tables: ['platform_pricing_settings', 'veterinarian_profiles', 'subscription_plans'],
   },
+  {
+    order: 21,
+    filename: '20261231000100_unique_cpf_cnpj_crmv_and_document_login.sql',
+    title: 'Unicidade de CPF/CNPJ/CRMV e Login por Documento',
+    stitchScope: 'Login (/login), Onboarding QR (/cadastro) e Meu Perfil (/perfil)',
+    tables: ['profiles', 'veterinarian_profiles'],
+  },
 ];
 
 export const DRVET_ALL_TABLES: string[] = Array.from(

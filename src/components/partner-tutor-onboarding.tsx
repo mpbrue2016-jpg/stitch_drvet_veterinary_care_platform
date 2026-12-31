@@ -4,12 +4,19 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Card, DemoNotice, Input, PageHeader, Select, Toast } from '@/components/ui';
+import {
+  formatCpf,
+  isValidCpf,
+  onlyDigits,
+  parseLoginIdentifier,
+} from '@/lib/documents';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-import { createPetSchema, loginSchema, signUpSchema } from '@/lib/validations';
+import { createPetSchema, signUpSchema } from '@/lib/validations';
 import {
   buscarPerfilAtual,
   cadastrarUsuario,
-  entrarComEmailSenha,
+  entrarComDocumentoOuEmail,
+  verificarDisponibilidadeDocumento,
 } from '@/services/auth.service';
 import {
   buscarAtribuicaoAtiva,
@@ -37,6 +44,7 @@ export function PartnerTutorOnboarding() {
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
 
   const [displayName, setDisplayName] = useState('');
+  const [cpfInput, setCpfInput] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -133,6 +141,11 @@ export function PartnerTutorOnboarding() {
     setSubmitting(true);
     try {
       if (authMode === 'signup') {
+        const cleanCpf = onlyDigits(cpfInput);
+        if (!isValidCpf(cleanCpf)) {
+          throw new Error('Informe um CPF válido (11 dígitos) para criar sua conta.');
+        }
+
         const parsedSignup = signUpSchema.safeParse({
           displayName: displayName.trim(),
           email: email.trim(),
@@ -144,6 +157,18 @@ export function PartnerTutorOnboarding() {
               'Confira os dados do cadastro.',
           );
         }
+
+        const availability = await verificarDisponibilidadeDocumento({
+          documentType: 'cpf',
+          documentNumber: cleanCpf,
+        });
+        if (!availability.available) {
+          throw new Error(
+            availability.error ||
+              'Este CPF já está cadastrado. Clique em "Já tenho conta" para entrar.',
+          );
+        }
+
         const normalizedCoupon = couponCode.trim().toUpperCase();
         const callbackNext = normalizedCoupon
           ? `/cadastro?cupom=${encodeURIComponent(normalizedCoupon)}${partnerName ? `&parceiro=${encodeURIComponent(partnerName)}` : ''}`
@@ -157,9 +182,11 @@ export function PartnerTutorOnboarding() {
           password: parsedSignup.data.password,
           displayName: parsedSignup.data.displayName,
           emailRedirectTo: redirect,
-          metadata: normalizedCoupon
-            ? { referral_coupon: normalizedCoupon }
-            : undefined,
+          metadata: {
+            document_type: 'cpf',
+            document_number: cleanCpf,
+            ...(normalizedCoupon ? { referral_coupon: normalizedCoupon } : {}),
+          },
         });
         if (
           result.session &&
@@ -173,16 +200,18 @@ export function PartnerTutorOnboarding() {
           );
         }
       } else {
-        const parsedLogin = loginSchema.safeParse({
-          email: email.trim(),
-          password,
-        });
-        if (!parsedLogin.success) {
-          throw new Error(
-            parsedLogin.error.issues[0]?.message ?? 'E-mail ou senha inválidos.',
-          );
+        const idCheck = parseLoginIdentifier(email, 'tutor');
+        if (!idCheck.ok) {
+          throw new Error(idCheck.error);
         }
-        await entrarComEmailSenha(parsedLogin.data);
+        if (password.length < 8) {
+          throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+        }
+        await entrarComDocumentoOuEmail({
+          identifier: email.trim(),
+          password,
+          portal: 'tutor',
+        });
         await syncSession();
         setNotice('Sessão autenticada! Continue cadastrando o seu pet.');
       }
@@ -361,23 +390,51 @@ export function PartnerTutorOnboarding() {
               />
             )}
             {authMode === 'signup' && (
-              <Input
-                label="Seu nome completo"
-                maxLength={120}
-                name="displayName"
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Ex.: Mariana Silva"
-                required
-                value={displayName}
-              />
+              <>
+                <Input
+                  label="Seu nome completo"
+                  maxLength={120}
+                  name="displayName"
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Ex.: Mariana Silva"
+                  required
+                  value={displayName}
+                />
+                <Input
+                  inputMode="numeric"
+                  label="CPF (único por conta)"
+                  maxLength={14}
+                  name="cpf"
+                  onChange={(e) => setCpfInput(formatCpf(e.target.value))}
+                  placeholder="000.000.000-00"
+                  required
+                  value={cpfInput}
+                />
+              </>
             )}
             <Input
-              label="E-mail"
+              label={authMode === 'signup' ? 'E-mail' : 'CPF ou E-mail'}
               name="email"
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tutor@email.com"
+              onChange={(e) => {
+                const val = e.target.value;
+                if (
+                  authMode === 'login' &&
+                  !val.includes('@') &&
+                  !/[a-zA-Z]/.test(val) &&
+                  onlyDigits(val).length > 0
+                ) {
+                  setEmail(formatCpf(val));
+                  return;
+                }
+                setEmail(val);
+              }}
+              placeholder={
+                authMode === 'signup'
+                  ? 'tutor@email.com'
+                  : '000.000.000-00 ou tutor@email.com'
+              }
               required
-              type="email"
+              type={authMode === 'signup' ? 'email' : 'text'}
               value={email}
             />
             <Input

@@ -25,6 +25,15 @@ function mapAuthError(error: unknown, fallback: string): Error {
   if (lower.includes('user already registered')) {
     return new Error('Este e-mail já está cadastrado no DrVet.');
   }
+  if (
+    lower.includes('já existe uma conta cadastrada com este cpf/cnpj') ||
+    lower.includes('idx_profiles_document_number_unique') ||
+    lower.includes('duplicate key value violates unique constraint')
+  ) {
+    return new Error(
+      'Já existe um usuário cadastrado com este CPF/CNPJ. Acesse pela aba Entrar ou recupere sua senha.',
+    );
+  }
   if (lower.includes('password should be at least')) {
     return new Error('A senha deve ter pelo menos 8 caracteres.');
   }
@@ -53,6 +62,107 @@ function mapAuthError(error: unknown, fallback: string): Error {
   }
 
   return toFriendlyError(error, fallback);
+}
+
+export async function entrarComDocumentoOuEmail(input: {
+  identifier: string;
+  password: string;
+  portal: 'tutor' | 'veterinarian' | 'partner' | 'admin';
+}): Promise<{
+  user: {
+    id: string;
+    display_name: string;
+    email: string;
+    role: 'tutor' | 'veterinarian' | 'partner' | 'admin';
+    document_type: 'cpf' | 'cnpj' | null;
+    document_number: string | null;
+  };
+}> {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    error?: string;
+    code?: string;
+    user?: {
+      id: string;
+      display_name: string;
+      email: string;
+      role: 'tutor' | 'veterinarian' | 'partner' | 'admin';
+      document_type: 'cpf' | 'cnpj' | null;
+      document_number: string | null;
+    };
+  } | null;
+
+  if (!response.ok || !payload?.user) {
+    throw new Error(
+      payload?.error || 'Documento, e-mail ou senha incorretos.',
+    );
+  }
+
+  return { user: payload.user };
+}
+
+export async function verificarDisponibilidadeDocumento(input: {
+  documentType?: 'cpf' | 'cnpj';
+  documentNumber?: string;
+  crmvNumber?: string;
+  crmvRegion?: string;
+}): Promise<{ available: boolean; error?: string }> {
+  const response = await fetch('/api/auth/check-document', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    available?: boolean;
+    error?: string;
+  } | null;
+
+  if (!response.ok) {
+    return {
+      available: false,
+      error:
+        payload?.error ||
+        'Este CPF/CNPJ ou CRMV já está cadastrado no DrVet.',
+    };
+  }
+
+  return { available: Boolean(payload?.available) };
+}
+
+export async function enviarRecuperacaoPorDocumentoOuEmail(input: {
+  identifier: string;
+  portal: 'tutor' | 'veterinarian' | 'partner' | 'admin';
+}): Promise<{ message: string }> {
+  const response = await fetch('/api/auth/reset-password', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    message?: string;
+    error?: string;
+  } | null;
+
+  if (!response.ok || !payload?.ok) {
+    throw new Error(
+      payload?.error || 'Não foi possível enviar o e-mail de recuperação.',
+    );
+  }
+
+  return {
+    message:
+      payload.message ||
+      'Se houver uma conta vinculada, enviaremos o link de recuperação para o e-mail cadastrado.',
+  };
 }
 
 export async function entrarComEmailSenha(input: {
@@ -183,7 +293,9 @@ export async function buscarPerfilAtual(): Promise<UserProfile | null> {
 
     const { data: profile, error } = await supabase
       .from('profiles')
-      .select('id, display_name, email, phone, role, avatar_path, created_at, updated_at')
+      .select(
+        'id, display_name, email, phone, role, avatar_path, document_type, document_number, created_at, updated_at',
+      )
       .eq('id', authData.user.id)
       .maybeSingle();
 
@@ -268,6 +380,8 @@ export async function buscarContextoAcessoAtual(): Promise<
 export async function atualizarPerfilAtual(input: {
   display_name: string;
   phone?: string | null;
+  document_type?: 'cpf' | 'cnpj' | null;
+  document_number?: string | null;
 }): Promise<UserProfile> {
   try {
     const response = await fetch('/api/profile', {
@@ -277,6 +391,12 @@ export async function atualizarPerfilAtual(input: {
       body: JSON.stringify({
         display_name: input.display_name.trim(),
         phone: input.phone?.trim() || null,
+        ...(input.document_number !== undefined
+          ? {
+              document_type: input.document_type ?? null,
+              document_number: input.document_number?.trim() || null,
+            }
+          : {}),
       }),
     });
 

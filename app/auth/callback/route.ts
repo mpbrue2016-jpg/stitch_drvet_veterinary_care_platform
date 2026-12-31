@@ -113,6 +113,23 @@ export async function GET(request: NextRequest) {
       .eq('id', userData.user.id);
   }
 
+  const pendingDocType =
+    userMeta.document_type === 'cpf' || userMeta.document_type === 'cnpj'
+      ? userMeta.document_type
+      : null;
+  const pendingDocNumber =
+    typeof userMeta.document_number === 'string'
+      ? userMeta.document_number.replace(/\D/g, '')
+      : '';
+  if (pendingDocType && pendingDocNumber) {
+    await supabase
+      .rpc('update_my_profile_document', {
+        target_document_type: pendingDocType,
+        target_document_number: pendingDocNumber,
+      })
+      .then(() => null, () => null);
+  }
+
   let referralCoupon =
     typeof userMeta.referral_coupon === 'string'
       ? userMeta.referral_coupon.trim().toUpperCase().slice(0, 32)

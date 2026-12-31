@@ -68,6 +68,8 @@ export interface Database {
           phone: string | null;
           role: UserRole;
           avatar_path: string | null;
+          document_type: 'cpf' | 'cnpj' | null;
+          document_number: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -78,6 +80,8 @@ export interface Database {
           phone?: string | null;
           role?: UserRole;
           avatar_path?: string | null;
+          document_type?: 'cpf' | 'cnpj' | null;
+          document_number?: string | null;
         }
       >;
       organizations: Table<
@@ -1209,6 +1213,29 @@ export interface Database {
           target_is_general: boolean;
         };
         Returns: Database['public']['Tables']['veterinarian_profiles']['Row'];
+      };
+      check_identity_availability: {
+        Args: {
+          target_document_number?: string | null;
+          target_crmv_number?: string | null;
+          target_crmv_region?: string | null;
+        };
+        Returns: Json;
+      };
+      resolve_login_email_by_identifier: {
+        Args: {
+          target_kind: string;
+          target_value: string;
+          target_region?: string | null;
+        };
+        Returns: string | null;
+      };
+      update_my_profile_document: {
+        Args: {
+          target_document_type: string;
+          target_document_number: string;
+        };
+        Returns: Database['public']['Tables']['profiles']['Row'];
       };
       update_my_vet_profile: {
         Args: {

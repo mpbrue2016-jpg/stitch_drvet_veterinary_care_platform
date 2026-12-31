@@ -78,7 +78,9 @@ export async function GET(request: NextRequest) {
   ] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, display_name, email, phone, role, avatar_path, created_at, updated_at')
+      .select(
+        'id, display_name, email, phone, role, avatar_path, document_type, document_number, created_at, updated_at',
+      )
       .order('created_at', { ascending: false })
       .limit(300),
     supabase
@@ -276,6 +278,8 @@ export async function GET(request: NextRequest) {
       display_name: p?.display_name || p?.email || 'Médico-Veterinário',
       email: p?.email ?? null,
       phone: p?.phone ?? null,
+      document_type: p?.document_type ?? null,
+      document_number: p?.document_number ?? null,
       organization_name: org?.name ?? 'Clínica',
       appointments_count: appointmentsCountByVet.get(vet.user_id) ?? 0,
     };
@@ -293,6 +297,8 @@ export async function GET(request: NextRequest) {
         display_name: tutor.display_name || tutor.email || 'Tutor',
         email: tutor.email ?? null,
         phone: tutor.phone ?? null,
+        document_type: tutor.document_type ?? null,
+        document_number: tutor.document_number ?? null,
         role: tutor.role,
         pets_count: petsCountByOwner.get(tutor.id) ?? 0,
         created_at: tutor.created_at,

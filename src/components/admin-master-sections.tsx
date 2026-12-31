@@ -12,6 +12,7 @@ import {
   Select,
 } from '@/components/ui';
 import { buildPartnerQrAbsoluteUrl, buildPartnerQrPath } from '@/lib/partner-qr';
+import { maskDocumentForDisplay } from '@/lib/documents';
 import type {
   AdminOverviewPayload,
   AdminOverviewPet,
@@ -231,6 +232,7 @@ export function AdminPetsTutorsTab({
         tutor.display_name,
         tutor.email ?? '',
         tutor.phone ?? '',
+        tutor.document_number ?? '',
         tutor.referral_partner_name ?? '',
         tutor.referral_coupon_code ?? '',
       ]
@@ -644,6 +646,9 @@ export function AdminPetsTutorsTab({
                   <p className="truncate text-slate-600">
                     {tutor.email ?? tutor.id}
                     {tutor.phone ? ` · ${tutor.phone}` : ''}
+                    {tutor.document_number
+                      ? ` · ${(tutor.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(tutor.document_type, tutor.document_number)}`
+                      : ''}
                   </p>
                   <div className="mt-1.5">
                     {tutor.referral_partner_name ? (
@@ -696,6 +701,7 @@ export function AdminVetsTab({
       [
         vet.display_name,
         vet.email ?? '',
+        vet.document_number ?? '',
         vet.registration_number,
         vet.registration_region,
         vet.specialty ?? '',
@@ -777,8 +783,13 @@ export function AdminVetsTab({
                     <strong>{brl.format(vet.consultation_fee_cents / 100)}</strong> ·{' '}
                     {vet.appointments_count} atendimento(s)
                   </p>
-                  {vet.email && (
-                    <p className="mt-0.5 text-xs text-slate-500">{vet.email}</p>
+                  {(vet.email || vet.document_number) && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {vet.email ?? ''}
+                      {vet.document_number
+                        ? `${vet.email ? ' · ' : ''}${(vet.document_type ?? 'cpf').toUpperCase()}: ${maskDocumentForDisplay(vet.document_type, vet.document_number)}`
+                        : ''}
+                    </p>
                   )}
                 </div>
 

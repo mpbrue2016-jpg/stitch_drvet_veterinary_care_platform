@@ -25,6 +25,13 @@ import {
   Toast,
 } from '@/components/ui';
 import {
+  formatCnpj,
+  formatCpf,
+  formatCpfOrCnpj,
+  maskDocumentForDisplay,
+  onlyDigits,
+} from '@/lib/documents';
+import {
   strictRoleApplicationSchema,
   updateProfileSchema,
   vetProfileSettingsSchema,
@@ -113,6 +120,8 @@ export function ProfileSettings() {
 
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
+  const [profileDocType, setProfileDocType] = useState<'cpf' | 'cnpj'>('cpf');
+  const [profileDocNumber, setProfileDocNumber] = useState('');
 
   // Public vet settings state
   const [feeBrl, setFeeBrl] = useState('180.00');
@@ -180,6 +189,17 @@ export function ProfileSettings() {
       setProfile(userProfile);
       setDisplayName(userProfile?.display_name ?? '');
       setPhone(userProfile?.phone ?? '');
+      const inferredDocType: 'cpf' | 'cnpj' =
+        userProfile?.document_type === 'cnpj' || userProfile?.role === 'partner'
+          ? 'cnpj'
+          : 'cpf';
+      setProfileDocType(inferredDocType);
+      setProfileDocNumber(
+        maskDocumentForDisplay(
+          userProfile?.document_type ?? inferredDocType,
+          userProfile?.document_number,
+        ),
+      );
       setOrganizations(orgsRes.organizations);
       const myVets = orgsRes.professionals.filter(
         (item) => item.user_id === userProfile?.id,
@@ -287,9 +307,23 @@ export function ProfileSettings() {
     setErrorMessage('');
     setNotice('');
 
+    const cleanDocDigits = onlyDigits(profileDocNumber);
     const parsed = updateProfileSchema.safeParse({
       display_name: displayName,
       phone: phone || null,
+      ...(cleanDocDigits
+        ? {
+            document_type:
+              profile?.role === 'partner'
+                ? 'cnpj'
+                : profile?.role === 'tutor'
+                  ? 'cpf'
+                  : cleanDocDigits.length === 14
+                    ? 'cnpj'
+                    : 'cpf',
+            document_number: cleanDocDigits,
+          }
+        : {}),
     });
     if (!parsed.success) {
       setErrorMessage(
@@ -303,10 +337,21 @@ export function ProfileSettings() {
       const updated = await atualizarPerfilAtual({
         display_name: parsed.data.display_name,
         phone: parsed.data.phone ?? null,
+        ...(cleanDocDigits
+          ? {
+              document_type: parsed.data.document_type ?? profileDocType,
+              document_number: cleanDocDigits,
+            }
+          : {}),
       });
       setProfile(updated);
       setDisplayName(updated.display_name);
       setPhone(updated.phone ?? '');
+      if (updated.document_number) {
+        setProfileDocNumber(
+          maskDocumentForDisplay(updated.document_type, updated.document_number),
+        );
+      }
       setNotice('Dados da sua conta atualizados com segurança no Supabase.');
     } catch (error) {
       setErrorMessage(
@@ -538,6 +583,41 @@ export function ProfileSettings() {
                   placeholder="(11) 99999-9999"
                   value={phone}
                 />
+                {profile?.role !== 'admin' && (
+                  <Input
+                    inputMode="numeric"
+                    label={
+                      profile?.role === 'partner'
+                        ? 'CNPJ da empresa (para login e identificação única)'
+                        : profile?.role === 'veterinarian'
+                          ? 'CPF ou CNPJ (para login e identificação única)'
+                          : 'CPF do tutor (para login e identificação única)'
+                    }
+                    maxLength={profile?.role === 'tutor' ? 14 : 18}
+                    name="document_number"
+                    onChange={(e) => {
+                      if (profile?.role === 'partner') {
+                        setProfileDocType('cnpj');
+                        setProfileDocNumber(formatCnpj(e.target.value));
+                      } else if (profile?.role === 'tutor') {
+                        setProfileDocType('cpf');
+                        setProfileDocNumber(formatCpf(e.target.value));
+                      } else {
+                        const formatted = formatCpfOrCnpj(e.target.value);
+                        setProfileDocType(
+                          onlyDigits(formatted).length > 11 ? 'cnpj' : 'cpf',
+                        );
+                        setProfileDocNumber(formatted);
+                      }
+                    }}
+                    placeholder={
+                      profile?.role === 'partner'
+                        ? '00.000.000/0001-00'
+                        : '000.000.000-00'
+                    }
+                    value={profileDocNumber}
+                  />
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                   <div className="flex items-center gap-2 text-xs text-slate-600">
                     <span>Perfil de acesso:</span>

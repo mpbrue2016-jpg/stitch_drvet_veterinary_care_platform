@@ -39,6 +39,52 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
+  const { data: availabilityRaw } = await supabase.rpc(
+    'check_identity_availability',
+    {
+      target_document_number:
+        input.requested_role === 'partner' ? input.document_id : null,
+      target_crmv_number:
+        input.requested_role === 'veterinarian' ? input.document_id : null,
+      target_crmv_region:
+        input.requested_role === 'veterinarian'
+          ? input.registration_region || null
+          : null,
+    },
+  );
+  const availability =
+    availabilityRaw &&
+    typeof availabilityRaw === 'object' &&
+    !Array.isArray(availabilityRaw)
+      ? (availabilityRaw as {
+          document_available?: boolean;
+          crmv_available?: boolean;
+        })
+      : {};
+  if (input.requested_role === 'partner' && availability.document_available === false) {
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json(
+        { error: 'Este CNPJ já está vinculado a outro estabelecimento parceiro.' },
+        { status: 409 },
+      ),
+      rateLimit,
+    );
+  }
+  if (
+    input.requested_role === 'veterinarian' &&
+    availability.crmv_available === false
+  ) {
+    return applyRateLimitHeadersToResponse(
+      NextResponse.json(
+        {
+          error: `O registro CRMV-${input.registration_region} ${input.document_id} já está vinculado a outro veterinário.`,
+        },
+        { status: 409 },
+      ),
+      rateLimit,
+    );
+  }
+
   const { data: application, error } = await supabase.rpc('submit_role_application', {
     target_requested_role: input.requested_role,
     target_organization_name: input.organization_name,

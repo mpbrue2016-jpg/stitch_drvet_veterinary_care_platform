@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidCnpj, isValidCpf, isValidUf, onlyDigits } from './documents';
 import { normalizeWhatsappPhoneToE164 } from './notifications/vet-reminders';
 
 export const loginSchema = z.object({
@@ -219,19 +220,48 @@ export const anticipationRequestSchema = z.object({
   notes: z.string().trim().max(300).optional(),
 });
 
-export const updateProfileSchema = z.object({
-  display_name: z
-    .string()
-    .trim()
-    .min(2, 'Informe seu nome (mínimo 2 caracteres).')
-    .max(120, 'Nome deve ter até 120 caracteres.'),
-  phone: z
-    .string()
-    .trim()
-    .max(32, 'Telefone deve ter até 32 caracteres.')
-    .nullable()
-    .optional(),
-});
+export const updateProfileSchema = z
+  .object({
+    display_name: z
+      .string()
+      .trim()
+      .min(2, 'Informe seu nome (mínimo 2 caracteres).')
+      .max(120, 'Nome deve ter até 120 caracteres.'),
+    phone: z
+      .string()
+      .trim()
+      .max(32, 'Telefone deve ter até 32 caracteres.')
+      .nullable()
+      .optional(),
+    document_type: z.enum(['cpf', 'cnpj']).nullable().optional(),
+    document_number: z
+      .string()
+      .trim()
+      .max(24, 'Documento muito longo.')
+      .nullable()
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const rawDoc = data.document_number?.trim() ?? '';
+    if (!rawDoc) return;
+    const digits = onlyDigits(rawDoc);
+    const kind =
+      data.document_type ?? (digits.length === 14 ? 'cnpj' : 'cpf');
+    if (kind === 'cpf' && !isValidCpf(digits)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['document_number'],
+        message: 'CPF inválido. Verifique os 11 dígitos informados.',
+      });
+    }
+    if (kind === 'cnpj' && !isValidCnpj(digits)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['document_number'],
+        message: 'CNPJ inválido. Verifique os 14 dígitos informados.',
+      });
+    }
+  });
 
 export const vetProfileSettingsSchema = z.object({
   consultation_fee_cents: z
@@ -430,19 +460,26 @@ export const strictRoleApplicationSchema = roleApplicationSchema
   .superRefine((data, ctx) => {
     if (
       data.requested_role === 'veterinarian' &&
-      (!data.registration_region || !/^[A-Z]{2}$/.test(data.registration_region))
+      (!data.registration_region || !isValidUf(data.registration_region))
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['registration_region'],
-        message: 'Informe a UF de 2 letras do CRMV.',
+        message: 'Informe uma UF brasileira válida de 2 letras para o CRMV.',
       });
     }
-    if (data.state && !/^[A-Z]{2}$/.test(data.state)) {
+    if (data.requested_role === 'partner' && !isValidCnpj(data.document_id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['document_id'],
+        message: 'Informe um CNPJ válido (14 dígitos) para o estabelecimento parceiro.',
+      });
+    }
+    if (data.state && !isValidUf(data.state)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['state'],
-        message: 'UF da cidade deve ter 2 letras.',
+        message: 'UF da cidade deve ser uma sigla brasileira válida de 2 letras.',
       });
     }
   });

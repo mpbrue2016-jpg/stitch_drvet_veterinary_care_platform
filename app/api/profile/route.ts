@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { onlyDigits } from '@/lib/documents';
 import { logAuditEvent } from '@/lib/logging/audit';
 import { persistServerAuditLog } from '@/lib/notifications/outbox';
 import {
@@ -42,7 +43,9 @@ export async function PATCH(request: NextRequest) {
       phone: parsed.data.phone?.trim() || null,
     })
     .eq('id', authUser.id)
-    .select('id, display_name, email, phone, role, avatar_path, created_at, updated_at')
+    .select(
+      'id, display_name, email, phone, role, avatar_path, document_type, document_number, created_at, updated_at',
+    )
     .single();
 
   if (error || !updated) {
@@ -68,6 +71,37 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
+  let finalProfile = updated;
+  const rawDocDigits = parsed.data.document_number
+    ? onlyDigits(parsed.data.document_number)
+    : '';
+  if (rawDocDigits) {
+    const docType =
+      parsed.data.document_type ??
+      (rawDocDigits.length === 14 ? 'cnpj' : 'cpf');
+    const { data: docUpdated, error: docError } = await supabase.rpc(
+      'update_my_profile_document',
+      {
+        target_document_type: docType,
+        target_document_number: rawDocDigits,
+      },
+    );
+    if (docError || !docUpdated) {
+      const status = docError?.code === '23505' ? 409 : 400;
+      return applyRateLimitHeadersToResponse(
+        supabaseErrorResponse(
+          docError ?? new Error('Não foi possível vincular o documento.'),
+          status === 409
+            ? 'Este CPF/CNPJ já está vinculado a outra conta no DrVet.'
+            : 'Não foi possível validar o CPF/CNPJ informado.',
+          status,
+        ),
+        rateLimit,
+      );
+    }
+    finalProfile = docUpdated;
+  }
+
   const updatedAudit = {
     event: 'profile.updated',
     resource: 'profiles',
@@ -77,7 +111,8 @@ export async function PATCH(request: NextRequest) {
     statusCode: 200,
     requestId,
     metadata: {
-      hasPhone: Boolean(updated.phone),
+      hasPhone: Boolean(finalProfile.phone),
+      hasDocument: Boolean(finalProfile.document_number),
     },
   };
   logAuditEvent(updatedAudit);
@@ -86,8 +121,8 @@ export async function PATCH(request: NextRequest) {
   return applyRateLimitHeadersToResponse(
     NextResponse.json({
       profile: {
-        ...updated,
-        email: updated.email ?? authUser.email,
+        ...finalProfile,
+        email: finalProfile.email ?? authUser.email,
       },
     }),
     rateLimit,

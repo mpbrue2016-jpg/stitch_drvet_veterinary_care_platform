@@ -1,6 +1,6 @@
 # Procedimento Seguro de Aplicação das Migrations (Dev / Staging)
 
-As migrations do DrVet residem em `supabase/migrations/` em ordem cronológica estrita (`20261112210000` até `20261230000100`).
+As migrations do DrVet residem em `supabase/migrations/` em ordem cronológica estrita (`20261112210000` até `20261231000100`).
 
 > **Regra de segurança:** nunca aplique migrations diretamente em produção sem aprovação prévia, backup/snapshot e validação prévia em desenvolvimento ou staging.
 
@@ -32,6 +32,7 @@ As migrations do DrVet residem em `supabase/migrations/` em ordem cronológica e
 18. `20261127000100_production_hardening_storage_biometrics_lgpd.sql`
 19. `20261128000100_advisor_security_and_rls_hardening.sql`
 20. `20261230000100_pricing_governance_admin_and_specialties.sql`
+21. `20261231000100_unique_cpf_cnpj_crmv_and_document_login.sql`
 
 ## Passo a passo em Desenvolvimento / Staging (via Supabase CLI)
 ```bash
@@ -51,6 +52,6 @@ npx supabase db push
 ## Passo a passo alternativo (SQL Editor do Painel Supabase — Dev/Staging)
 Se não houver `SUPABASE_ACCESS_TOKEN` ou `DATABASE_URL` no terminal:
 1. Abra o **SQL Editor** do projeto de desenvolvimento/staging no painel do Supabase.
-2. Execute cada arquivo de `supabase/migrations/` na ordem numérica acima (`1` a `20`), aguardando conclusão sem erros em cada etapa (ou execute o script consolidado `supabase/apply_all_migrations.sql`).
+2. Execute cada arquivo de `supabase/migrations/` na ordem numérica acima (`1` a `21`), aguardando conclusão sem erros em cada etapa (ou execute o script consolidado `supabase/apply_all_migrations.sql`).
 3. Verifique no **Table Editor** se todas as tabelas de `DRVET_ALL_TABLES` foram criadas.
 4. Verifique no **Authentication -> Providers / Email** se a confirmação de e-mail (`Confirm email`) está habilitada conforme a política do ambiente.
