@@ -730,7 +730,7 @@ export function WeeklyAgenda({ setup }: { setup?: ReactNode }) {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 bg-[#f6faff] px-4 py-3 text-[11px] text-slate-600 sm:px-5">
             <span className="inline-flex items-center gap-2">
               <i className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-              Presencial / Janela aberta
+              Janela aberta
             </span>
             <span className="inline-flex items-center gap-2">
               <i className="h-2.5 w-2.5 rounded-full bg-sky-400" />

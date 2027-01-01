@@ -453,7 +453,7 @@ export function HomeLanding() {
                   : 'Plantão Clínico Digital'}
               </p>
               <span className="text-xs font-semibold text-[#00B298]">
-                Reserva direta por vídeo ou presencial
+                Reserva direta por teleconsulta em vídeo
               </span>
             </div>
             <div className="pt-4 lg:pt-0">

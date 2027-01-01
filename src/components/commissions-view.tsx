@@ -626,7 +626,6 @@ export function CommissionsView() {
           >
             <option value="">Todas as origens</option>
             <option value="teleconsultation">Teleconsulta</option>
-            <option value="in_person">Presencial</option>
             <option value="pharmacy_split">Split Farmácia</option>
             <option value="partner_plan">Clube / Parceiro</option>
           </Select>

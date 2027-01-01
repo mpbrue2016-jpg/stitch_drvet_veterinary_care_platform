@@ -22,7 +22,10 @@ const createAppointmentSchema = z
   .object({
     availability_id: z.string().uuid(),
     pet_id: z.string().uuid(),
-    kind: z.enum(['teleconsultation', 'in_person']),
+    kind: z.literal('teleconsultation', {
+      error:
+        'No momento o agendamento presencial na clínica não está disponível. Selecione Teleconsulta.',
+    }),
     reason: z.string().trim().max(1000).nullable().optional(),
   })
   .strict();

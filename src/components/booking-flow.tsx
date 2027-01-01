@@ -89,7 +89,7 @@ export function BookingFlow() {
   const [newPet, setNewPet] = useState(false);
   const [selectedDay, setSelectedDay] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState('');
-  const [kind, setKind] = useState<AppointmentKind>('teleconsultation');
+  const kind: AppointmentKind = 'teleconsultation';
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -629,45 +629,26 @@ export function BookingFlow() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-bold text-[#153b50]">Tipo de atendimento</h2>
             <span className="rounded-full bg-[#d4ebff] px-2 py-0.5 text-[11px] font-semibold text-[#274a60]">
-              Selecione
+              Teleconsulta
             </span>
           </div>
           <p className="mb-3 text-sm font-bold text-[#153b50]">
-            Consulta veterinária
+            Teleconsulta veterinária por vídeo
           </p>
           <p className="mb-3 text-sm leading-5 text-slate-600">
-            Escolha entre teleconsulta ou atendimento presencial conforme a disponibilidade publicada.
+            No momento os agendamentos no DrVet são realizados exclusivamente por teleconsulta (atendimento online por vídeo).
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            {([
-              ['teleconsultation', 'Teleconsulta', 'Atendimento por vídeo'],
-              ['in_person', 'Presencial', 'Na clínica'],
-            ] as const).map(([value, title, description]) => (
-              <button
-                aria-pressed={kind === value}
-                className={`rounded-xl border p-3 text-left transition ${
-                  kind === value
-                    ? 'border-[#087a68] bg-[#ebf5ff] ring-1 ring-[#087a68]'
-                    : 'border-slate-200 bg-white'
-                }`}
-                disabled={submitting}
-                key={value}
-                onClick={() => setKind(value)}
-                type="button"
-              >
-                <span className="block text-sm font-bold text-[#153b50]">
-                  {title}
-                </span>
-                <span className="mt-1 block text-xs text-slate-600">
-                  {description}
-                </span>
-              </button>
-            ))}
+          <div className="rounded-xl border border-[#087a68] bg-[#ebf5ff] p-3 text-left ring-1 ring-[#087a68]">
+            <span className="block text-sm font-bold text-[#153b50]">
+              Teleconsulta
+            </span>
+            <span className="mt-1 block text-xs text-slate-600">
+              Atendimento por vídeo com médico-veterinário credenciado
+            </span>
           </div>
           <p className="mt-3 rounded-lg bg-[#f6faff] p-3 text-xs leading-5 text-slate-600">
-            A modalidade escolhida será enviada ao profissional para confirmação.
-            Recursos de vídeo e prontuário ficam sujeitos à disponibilidade e às
-            configurações da clínica.
+            A solicitação será enviada ao profissional para confirmação.
+            Recursos de vídeo, prontuário SOAP e receita digital ficam vinculados ao atendimento.
           </p>
         </div>
 

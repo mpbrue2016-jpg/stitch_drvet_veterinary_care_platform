@@ -87,7 +87,10 @@ export const updatePetSchema = createPetSchema.partial().extend({
 export const createBookingSchema = z.object({
   availability_id: z.string().min(1, 'Selecione um horário disponível.'),
   pet_id: z.string().min(1, 'Selecione ou cadastre um pet antes de continuar.'),
-  kind: z.enum(['teleconsultation', 'in_person']),
+  kind: z.literal('teleconsultation', {
+    error:
+      'No momento o agendamento presencial na clínica não está disponível. Selecione Teleconsulta.',
+  }),
   reason: z.string().trim().max(1000, 'Motivo deve ter até 1000 caracteres.').nullable().optional(),
 });
 
