@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { CalendarDays, Camera, Trash2, Upload, UserRound } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import {
   createAvailabilitySchema,
   createOrganizationSchema,
@@ -53,6 +54,13 @@ export function ProfessionalSetup() {
   const [blockReason, setBlockReason] = useState('');
   const [vetPhotoPath, setVetPhotoPath] = useState('');
   const [uploadingVetPhoto, setUploadingVetPhoto] = useState(false);
+
+  useResetOnNavigation(() => {
+    setBlockReason('');
+    setVetPhotoPath('');
+    setErrorMessage('');
+    setSuccessMessage('');
+  });
 
   const loadOrganizations = useCallback(async () => {
     setLoading(true);

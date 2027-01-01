@@ -11,6 +11,7 @@ import {
   PaginationControls,
   Skeleton,
 } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import type { PaginationMeta } from '@/lib/pagination';
 import { createExamOrderSchema, recordExamResultSchema } from '@/lib/validations';
 import { listarAgendamentos } from '@/services/appointments.service';
@@ -71,6 +72,13 @@ export function ExamOrders({ appointmentId }: { appointmentId: string }) {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
+
+  useResetOnNavigation(() => {
+    setOrderFields(initialOrder);
+    setResultFields({});
+    setErrorMessage('');
+    setNotice('');
+  });
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');

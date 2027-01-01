@@ -15,6 +15,7 @@ import {
   Tabs,
 } from '@/components/ui';
 import { buildPartnerQrAbsoluteUrl } from '@/lib/partner-qr';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import {
   createAdCampaignSchema,
   createPartnerListingSchema,
@@ -105,6 +106,25 @@ export function PartnersPortal() {
     placement: 'booking_sidebar' as AdPlacement,
     budget_reais: '500',
     starts_on: new Date().toISOString().slice(0, 10),
+  });
+
+  useResetOnNavigation(() => {
+    setPartnerForm((curr) => ({
+      ...curr,
+      kind: 'pharmacy',
+      trade_name: '',
+      city: '',
+      state: 'SP',
+      coupon_code: '',
+      discount_percent: '15',
+    }));
+    setCampaignForm((curr) => ({
+      ...curr,
+      title: '',
+      placement: 'booking_sidebar',
+      budget_reais: '500',
+      starts_on: new Date().toISOString().slice(0, 10),
+    }));
   });
 
   const loadData = useCallback(async () => {

@@ -20,6 +20,7 @@ import {
   Toast,
 } from '@/components/ui';
 import { sanitizeNextPath } from '@/lib/auth/guards';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import type { PaginationMeta } from '@/lib/pagination';
 import { createPetSchema } from '@/lib/validations';
 import {
@@ -149,6 +150,22 @@ export function PetsManager({
     notes: '',
   });
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+
+  useResetOnNavigation(() => {
+    setFormState({
+      name: '',
+      species: 'Cachorro',
+      breed: '',
+      birth_date: '',
+      estimatedAge: '',
+      weightKg: '',
+      sex: 'unknown',
+      notes: '',
+    });
+    setPendingPhoto(null);
+    setEditingPetId(null);
+    setErrorMessage('');
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

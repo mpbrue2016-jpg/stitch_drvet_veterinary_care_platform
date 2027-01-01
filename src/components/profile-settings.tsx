@@ -24,6 +24,7 @@ import {
   Skeleton,
   Toast,
 } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import {
   formatCnpj,
   formatCpf,
@@ -155,6 +156,16 @@ export function ProfileSettings() {
   const [submittingApp, setSubmittingApp] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
+
+  useResetOnNavigation(() => {
+    setReqOrgName('');
+    setReqDocumentId('');
+    setReqRegion('SP');
+    setReqSpecialty('');
+    setReqCity('');
+    setReqState('');
+    setReqAvatarPath('');
+  });
 
   const loadProfileData = useCallback(async () => {
     setLoading(true);
@@ -745,6 +756,7 @@ export function ProfileSettings() {
                 title="Solicitar Credenciamento Profissional ou Parceiro B2B"
               >
                 <form
+                  autoComplete="off"
                   className="grid gap-4 sm:grid-cols-2"
                   onSubmit={handleRoleApplicationSubmit}
                 >

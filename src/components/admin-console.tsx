@@ -25,6 +25,7 @@ import {
   AdminUsersManagementSection,
   type AdminUserEditInput,
 } from '@/components/admin-user-management';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import {
   alternarStatusCampanhaAdmin,
   alternarStatusParceiroAdmin,
@@ -91,6 +92,15 @@ export function AdminConsole() {
     environment: 'sandbox' as IntegrationEnvironment,
     webhook_endpoint: '',
     active: true,
+  });
+
+  useResetOnNavigation(() => {
+    setIntegrationForm({
+      provider: 'asaas',
+      environment: 'sandbox',
+      webhook_endpoint: '',
+      active: true,
+    });
   });
 
   const loadData = useCallback(async () => {

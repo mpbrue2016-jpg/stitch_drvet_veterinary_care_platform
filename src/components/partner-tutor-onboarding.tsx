@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
 import { Badge, Button, Card, DemoNotice, Input, PageHeader, Select, Toast } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import {
   formatCpf,
   isValidCpf,
@@ -64,6 +65,22 @@ export function PartnerTutorOnboarding() {
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  const resetOnboardingFields = useCallback(() => {
+    setDisplayName('');
+    setCpfInput('');
+    setEmail('');
+    setPassword('');
+    setPetName('');
+    setSpecies('Cachorro');
+    setBreed('');
+    setBirthDate('');
+    setSex('unknown');
+    setNotice('');
+    setErrorMessage('');
+  }, []);
+
+  useResetOnNavigation(resetOnboardingFields);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -275,6 +292,7 @@ export function PartnerTutorOnboarding() {
           <Link
             className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-brand-ink hover:bg-brand-ice"
             href="/"
+            onClick={resetOnboardingFields}
           >
             Voltar à Home
           </Link>
@@ -364,14 +382,20 @@ export function PartnerTutorOnboarding() {
         >
           <div className="mb-5 flex gap-2">
             <Button
-              onClick={() => setAuthMode('signup')}
+              onClick={() => {
+                resetOnboardingFields();
+                setAuthMode('signup');
+              }}
               type="button"
               variant={authMode === 'signup' ? 'secondary' : 'outline'}
             >
               Criar nova conta
             </Button>
             <Button
-              onClick={() => setAuthMode('login')}
+              onClick={() => {
+                resetOnboardingFields();
+                setAuthMode('login');
+              }}
               type="button"
               variant={authMode === 'login' ? 'secondary' : 'outline'}
             >
@@ -379,7 +403,11 @@ export function PartnerTutorOnboarding() {
             </Button>
           </div>
 
-          <form className="grid gap-4" onSubmit={(event) => void handleAccountSubmit(event)}>
+          <form
+            autoComplete="off"
+            className="grid gap-4"
+            onSubmit={(event) => void handleAccountSubmit(event)}
+          >
             {!resolvedPartner && (
               <Input
                 label="Código do Parceiro / QR Code (opcional)"
@@ -511,7 +539,11 @@ export function PartnerTutorOnboarding() {
             </div>
           )}
 
-          <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void handlePetSubmit(event)}>
+          <form
+            autoComplete="off"
+            className="grid gap-4 sm:grid-cols-2"
+            onSubmit={(event) => void handlePetSubmit(event)}
+          >
             <Input
               label="Nome do pet"
               maxLength={100}

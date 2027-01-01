@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { newPasswordSchema } from '@/lib/validations';
 import { atualizarSenha, buscarContextoAcessoAtual } from '@/services/auth.service';
@@ -20,6 +21,14 @@ export default function NewPasswordPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [message, setMessage] = useState('');
+
+  useResetOnNavigation(() => {
+    setPassword('');
+    setConfirmation('');
+    setShowPassword(false);
+    setErrorMessage('');
+    setMessage('');
+  });
 
   useEffect(() => {
     let active = true;
@@ -109,7 +118,12 @@ export default function NewPasswordPage() {
             </Link>
           </div>
         ) : (
-          <form className="mt-6 grid gap-5" noValidate onSubmit={handleSubmit}>
+          <form
+            autoComplete="off"
+            className="mt-6 grid gap-5"
+            noValidate
+            onSubmit={handleSubmit}
+          >
             <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
               <div className="grid gap-4">
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">

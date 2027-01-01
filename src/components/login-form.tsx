@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { FacialBiometricsCapture } from '@/components/facial-biometrics-capture';
 import { PasswordRequirementsHint } from '@/components/password-requirements-hint';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import { sanitizeNextPath } from '@/lib/auth/guards';
 import {
   formatCnpj,
@@ -267,17 +268,35 @@ export function LoginForm({
     };
   }, [isConfigured, initialErrorCode]);
 
-  function selectPortal(nextPortal: ProfilePortal) {
-    setPortal(nextPortal);
+  function resetAllFormFields() {
+    setDisplayName('');
+    setPhone('');
+    setLoginIdentifier('');
+    setEmailInput('');
+    setPassword('');
+    setShowPassword(false);
+    setSignupDocument('');
+    setOrgName('');
+    setDocumentId('');
+    setCrmvRegion('SP');
+    setSpecialty('');
+    setPartnerCity('');
+    setPartnerState('SP');
     setMessage('');
     setErrorMessage('');
     setShowResendConfirmation(false);
+  }
+
+  useResetOnNavigation(resetAllFormFields);
+
+  function selectPortal(nextPortal: ProfilePortal) {
+    resetAllFormFields();
+    setPortal(nextPortal);
     if (nextPortal === 'partner') {
       setSignupDocType('cnpj');
     } else if (nextPortal === 'tutor') {
       setSignupDocType('cpf');
     }
-    setSignupDocument('');
     if (nextPortal === 'admin' && mode === 'signup') {
       setMode('login');
     }
@@ -309,12 +328,8 @@ export function LoginForm({
 
   function switchMode(nextMode: AuthMode) {
     if (portal === 'admin' && nextMode === 'signup') return;
+    resetAllFormFields();
     setMode(nextMode);
-    setPassword('');
-    setShowPassword(false);
-    setMessage('');
-    setErrorMessage('');
-    setShowResendConfirmation(false);
   }
 
   async function handleResendConfirmation() {
@@ -615,7 +630,11 @@ export function LoginForm({
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <Link className="text-sm font-bold text-[#087a68] hover:underline" href="/">
+          <Link
+            className="text-sm font-bold text-[#087a68] hover:underline"
+            href="/"
+            onClick={resetAllFormFields}
+          >
             ← Voltar ao DrVet
           </Link>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#087a68]">
@@ -802,7 +821,12 @@ export function LoginForm({
               </div>
             )}
 
-            <form className="mt-5 grid gap-4" noValidate onSubmit={handleSubmit}>
+            <form
+              autoComplete="off"
+              className="mt-5 grid gap-4"
+              noValidate
+              onSubmit={handleSubmit}
+            >
               {mode === 'signup' && portalInfo.allowSignup && (
                 <>
                   <label className="grid gap-1.5 text-sm font-semibold text-slate-700">

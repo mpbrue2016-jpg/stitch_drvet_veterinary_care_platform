@@ -11,6 +11,7 @@ import {
   PaginationControls,
   Skeleton,
 } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import type { PaginationMeta } from '@/lib/pagination';
 import { createVaccinationSchema } from '@/lib/validations';
 import { listarAgendamentos } from '@/services/appointments.service';
@@ -60,6 +61,12 @@ export function VaccinationWallet() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
+
+  useResetOnNavigation(() => {
+    setFields(initialForm);
+    setErrorMessage('');
+    setNotice('');
+  });
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');

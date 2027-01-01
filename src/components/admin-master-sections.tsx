@@ -17,6 +17,7 @@ import {
 } from '@/components/ui';
 import { buildPartnerQrAbsoluteUrl, buildPartnerQrPath } from '@/lib/partner-qr';
 import { maskDocumentForDisplay } from '@/lib/documents';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import type {
   AdminOverviewPayload,
   AdminOverviewPet,
@@ -1293,6 +1294,20 @@ export function AdminPricingPlansTab({
     'Desconto em teleconsultas\nBenefícios exclusivos na loja parceira',
   );
   const [planLocalError, setPlanLocalError] = useState('');
+
+  useResetOnNavigation(() => {
+    setNewPlanName('');
+    setNewPlanDesc('');
+    setNewPlanPriceBrl('59.90');
+    setNewPlanInterval('monthly');
+    setNewPlanDiscount('15');
+    setNewPlanPartnerId('');
+    setNewPlanBenefits(
+      'Desconto em teleconsultas\nBenefícios exclusivos na loja parceira',
+    );
+    setPlanLocalError('');
+    setGpLocalError('');
+  });
 
   async function handleSaveGpFee(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -15,6 +15,7 @@ import {
   Skeleton,
   Toast,
 } from '@/components/ui';
+import { useResetOnNavigation } from '@/hooks/use-reset-on-navigation';
 import { listarOrganizacoesEVeterinarios } from '@/services/organizations.service';
 import {
   atualizarStatusCampanhaAds,
@@ -63,6 +64,16 @@ export function AdsManager() {
     placement: 'home_banner' as AdPlacement,
     budget_reais: '350',
     starts_on: new Date().toISOString().slice(0, 10),
+  });
+
+  useResetOnNavigation(() => {
+    setForm((prev) => ({
+      ...prev,
+      title: '',
+      placement: 'home_banner',
+      budget_reais: '350',
+      starts_on: new Date().toISOString().slice(0, 10),
+    }));
   });
 
   const loadData = useCallback(async () => {
