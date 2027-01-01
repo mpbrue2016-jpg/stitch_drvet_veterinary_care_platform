@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { isEmailConfirmedUser } from '@/lib/auth/guards';
+import { isMasterAdminAccount, isMasterAdminEmail } from '@/lib/auth/master-admin';
 import { parseLoginIdentifier } from '@/lib/documents';
 import { logAuditEvent } from '@/lib/logging/audit';
 import { persistServerAuditLog } from '@/lib/notifications/outbox';
@@ -61,6 +62,29 @@ export async function POST(request: NextRequest) {
 
   if (idCheck.kind === 'email') {
     resolvedEmail = idCheck.value;
+    if (portal === 'admin' && !isMasterAdminEmail(resolvedEmail)) {
+      const deniedAudit = {
+        event: 'auth.admin_email_denied',
+        resource: 'auth',
+        action: 'login',
+        outcome: 'denied' as const,
+        actorId: null,
+        statusCode: 403,
+        metadata: { portal },
+      };
+      logAuditEvent(deniedAudit);
+      await persistServerAuditLog(deniedAudit);
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          {
+            error:
+              'Acesso restrito ao único Administrador Master autorizado. Selecione a aba do seu perfil (Tutor, Veterinário ou Parceiro) para entrar.',
+          },
+          { status: 403 },
+        ),
+        rateLimit,
+      );
+    }
   } else {
     const { data: emailFromDoc, error: resolveError } = await supabase.rpc(
       'resolve_login_email_by_identifier',
@@ -179,7 +203,10 @@ export async function POST(request: NextRequest) {
   }
 
   const effectiveRole = profile?.role ?? 'tutor';
-  if (portal === 'admin' && effectiveRole !== 'admin') {
+  if (
+    portal === 'admin' &&
+    !isMasterAdminAccount(effectiveRole, authData.user.email)
+  ) {
     await supabase.auth.signOut().catch(() => null);
     const deniedAudit = {
       event: 'auth.admin_portal_denied',
@@ -196,7 +223,7 @@ export async function POST(request: NextRequest) {
       NextResponse.json(
         {
           error:
-            'Esta conta não possui permissão de Administrador Master. Selecione a aba do seu perfil (Tutor, Veterinário ou Parceiro) para entrar.',
+            'Acesso restrito ao único Administrador Master autorizado. Selecione a aba do seu perfil (Tutor, Veterinário ou Parceiro) para entrar.',
         },
         { status: 403 },
       ),

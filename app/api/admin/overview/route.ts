@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isMasterAdminAccount } from '@/lib/auth/master-admin';
 import { logAuditEvent } from '@/lib/logging/audit';
 import { persistServerAuditLog } from '@/lib/notifications/outbox';
 import {
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (profile?.role !== 'admin') {
+  if (!isMasterAdminAccount(profile?.role, authUser.email)) {
     const deniedAudit = {
       event: 'admin.overview_denied',
       resource: 'admin_overview',

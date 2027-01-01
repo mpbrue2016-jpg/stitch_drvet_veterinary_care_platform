@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { isMasterAdminAccount } from '@/lib/auth/master-admin';
 import { logAuditEvent } from '@/lib/logging/audit';
 import {
   applyRateLimitHeadersToResponse,
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     hasOrgAdmin = membership?.role === 'owner' || membership?.role === 'admin';
   }
 
-  if (profile?.role !== 'admin' && !hasOrgAdmin) {
+  if (!isMasterAdminAccount(profile?.role, authUser.email) && !hasOrgAdmin) {
     logAuditEvent({
       event: 'admin.integration_test_denied',
       resource: 'integration_configs',

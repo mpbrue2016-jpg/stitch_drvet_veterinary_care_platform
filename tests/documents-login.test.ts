@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  isMasterAdminAccount,
+  isMasterAdminEmail,
+} from '../src/lib/auth/master-admin';
+import {
   formatCnpj,
   formatCpf,
   isValidCnpj,
@@ -93,4 +97,14 @@ test('strongPasswordSchema requires length, uppercase, lowercase, number, and sy
   assert.equal(strongPasswordSchema.safeParse('DrVet@xxxx').success, false);
   assert.equal(strongPasswordSchema.safeParse('DrVet2026').success, false);
   assert.equal(strongPasswordSchema.safeParse('Dr@1').success, false);
+});
+
+test('single Master Admin lock authorizes only the official Marco email', () => {
+  assert.equal(isMasterAdminEmail('mpbrue2016@gmail.com'), true);
+  assert.equal(isMasterAdminEmail('MPBRUE2016@GMAIL.COM'), true);
+  assert.equal(isMasterAdminEmail('admin@drvet.local'), false);
+  assert.equal(isMasterAdminEmail('outro@gmail.com'), false);
+  assert.equal(isMasterAdminAccount('admin', 'mpbrue2016@gmail.com'), true);
+  assert.equal(isMasterAdminAccount('admin', 'admin@drvet.local'), false);
+  assert.equal(isMasterAdminAccount('tutor', 'mpbrue2016@gmail.com'), false);
 });

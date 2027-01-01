@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isMasterAdminAccount } from '@/lib/auth/master-admin';
 import { logAuditEvent } from '@/lib/logging/audit';
 import { checkPaymentGatewayReadiness } from '@/lib/payments/architecture';
 import {
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (profile?.role !== 'admin') {
+  if (!isMasterAdminAccount(profile?.role, authUser.email)) {
     logAuditEvent({
       event: 'admin.mvp_readiness_denied',
       resource: 'admin_mvp_readiness',

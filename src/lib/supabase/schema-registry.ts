@@ -189,6 +189,13 @@ export const DRVET_MIGRATIONS_REGISTRY: MigrationSchemaEntry[] = [
     stitchScope: 'Painel Admin Master (/admin), Login e Middleware de Acesso',
     tables: ['profiles', 'veterinarian_profiles', 'partner_listings'],
   },
+  {
+    order: 23,
+    filename: '20261231000300_single_master_admin_lock.sql',
+    title: 'Trava de Administrador Master Único (Gestor Exclusivo)',
+    stitchScope: 'Login Admin (/login), Painel Admin Master (/admin) e RBAC',
+    tables: ['profiles'],
+  },
 ];
 
 export const DRVET_ALL_TABLES: string[] = Array.from(

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { isMasterAdminAccount } from '@/lib/auth/master-admin';
 import { isValidCnpj, isValidCpf, isValidUf, onlyDigits } from '@/lib/documents';
 import { logAuditEvent } from '@/lib/logging/audit';
 import type { Database } from '@/types/database';
@@ -222,7 +223,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (profile?.role !== 'admin') {
+  if (!isMasterAdminAccount(profile?.role, authUser.email)) {
     const deniedAudit = {
       event: 'admin.action_denied',
       resource: 'admin_console',
@@ -245,6 +246,18 @@ export async function POST(request: NextRequest) {
 
   if (parsed.data.action === 'update_role') {
     const { userId, role } = parsed.data.payload;
+    if (role === 'admin' && userId !== authUser.id) {
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          {
+            error:
+              'A plataforma permite apenas um único Administrador Master exclusivo.',
+          },
+          { status: 403 },
+        ),
+        rateLimit,
+      );
+    }
     if (userId === authUser.id && role !== 'admin') {
       return applyRateLimitHeadersToResponse(
         NextResponse.json(
@@ -710,6 +723,18 @@ export async function POST(request: NextRequest) {
 
   if (parsed.data.action === 'update_user_profile') {
     const input = parsed.data.payload;
+    if (input.role === 'admin' && input.userId !== authUser.id) {
+      return applyRateLimitHeadersToResponse(
+        NextResponse.json(
+          {
+            error:
+              'A plataforma permite apenas um único Administrador Master exclusivo.',
+          },
+          { status: 403 },
+        ),
+        rateLimit,
+      );
+    }
     const rawDoc = input.documentNumber?.trim() ?? '';
     const cleanDigits = rawDoc ? onlyDigits(rawDoc) : '';
     let normalizedDocType: 'cpf' | 'cnpj' | null = input.documentType ?? null;

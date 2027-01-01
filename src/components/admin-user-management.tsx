@@ -303,7 +303,9 @@ export function AdminUsersManagementSection({
                       <option value="tutor">Tutor</option>
                       <option value="veterinarian">Veterinário</option>
                       <option value="partner">Parceiro B2B</option>
-                      <option value="admin">Admin Master</option>
+                      {user.role === 'admin' && (
+                        <option value="admin">Admin Master (Exclusivo)</option>
+                      )}
                     </select>
 
                     <Button
@@ -520,7 +522,9 @@ export function AdminUsersManagementSection({
                       <option value="tutor">Tutor</option>
                       <option value="veterinarian">Veterinário</option>
                       <option value="partner">Parceiro B2B</option>
-                      <option value="admin">Admin Master</option>
+                      {editDraft.role === 'admin' && (
+                        <option value="admin">Admin Master (Exclusivo)</option>
+                      )}
                     </Select>
 
                     {(editDraft.role === 'veterinarian' || Boolean(vet)) && (

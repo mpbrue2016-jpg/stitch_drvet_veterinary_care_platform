@@ -7,6 +7,7 @@ import {
   normalizeUserRole,
   sanitizeNextPath,
 } from '@/lib/auth/guards';
+import { isMasterAdminAccount } from '@/lib/auth/master-admin';
 import { getSupabasePublicConfig, isSupabaseConfigured } from '@/lib/supabase/config';
 import { isSchemaMissingError } from '@/services/errors';
 import type { Database, OrganizationRole } from '@/types/database';
@@ -155,11 +156,18 @@ export async function middleware(request: NextRequest) {
     }
 
     const role = normalizeUserRole(profileRow?.role);
+    const effectiveRole =
+      role === 'admin' && !isMasterAdminAccount(role, data.user.email)
+        ? 'tutor'
+        : role;
     const organizationRoles = (memberships ?? []).map(
       (item) => item.role,
     ) as OrganizationRole[];
 
-    const denial = getRouteAccessDenial(pathname, { role, organizationRoles });
+    const denial = getRouteAccessDenial(pathname, {
+      role: effectiveRole,
+      organizationRoles,
+    });
     if (denial) {
       const restrictedUrl = request.nextUrl.clone();
       restrictedUrl.pathname = '/agendamento';

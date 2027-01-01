@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { isMasterAdminEmail } from '@/lib/auth/master-admin';
 import { parseLoginIdentifier } from '@/lib/documents';
 import {
   applyRateLimitHeadersToResponse,
@@ -59,7 +60,10 @@ export async function POST(request: NextRequest) {
   let resolvedEmail: string | null = null;
 
   if (idCheck.kind === 'email') {
-    resolvedEmail = idCheck.value;
+    resolvedEmail =
+      portal === 'admin' && !isMasterAdminEmail(idCheck.value)
+        ? null
+        : idCheck.value;
   } else {
     const { data: emailFromDoc } = await supabase.rpc(
       'resolve_login_email_by_identifier',
